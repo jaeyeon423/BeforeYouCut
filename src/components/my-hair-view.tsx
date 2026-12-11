@@ -67,14 +67,14 @@ export function MyHairView() {
 
       <div className="space-y-4 px-4 py-4">
         <section className="rounded-2xl border border-[#ECE9E2] bg-white p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C85A32]">
                 <Sparkles className="h-3.5 w-3.5" />
                 나의 4축 모질 프로필
               </span>
               {hairProfile ? (
-                <p className="mt-1 text-sm font-bold text-[#1C1B19]">
+                <p className="mt-1 text-sm font-bold leading-snug text-[#1C1B19]">
                   {formatHairSummary(hairProfile)}
                 </p>
               ) : (
@@ -84,12 +84,12 @@ export function MyHairView() {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               {hairProfile ? (
                 <button
                   type="button"
                   onClick={clearHairProfile}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#ECE9E2] px-2 py-1 text-[11px] font-medium text-[#63605A]"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#ECE9E2] px-2.5 py-1.5 text-[11px] font-medium text-[#63605A]"
                 >
                   <RotateCcw className="h-3 w-3" />
                   초기화
@@ -103,7 +103,7 @@ export function MyHairView() {
                   }
                   setEditing((prev) => !prev);
                 }}
-                className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1B19] px-3 py-1.5 text-[11px] font-semibold text-white"
               >
                 {editing ? "완료" : hairProfile ? "수정" : "설정하기"}
               </button>
