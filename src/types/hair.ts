@@ -30,6 +30,16 @@ export type VisualPreset =
 
 export const MIN_FACT_SAMPLE_COUNT = 5;
 
+export interface CustomerPersona {
+  id: string;
+  name: string;
+  tag: string;
+  area: MokdongArea;
+  hairProfile: HairProfile;
+  avatarBg: string;
+  oneLiner: string;
+}
+
 export interface DesignerFactReport {
   sampleCount: number;
   reproducibilityPct: number;
@@ -57,10 +67,13 @@ export interface Designer {
   salonName: string;
   careerYears: number;
   verified: boolean;
+  avatarUrl: string;
+  avatarColor: string;
   specialties: string[];
+  customerPitch: string;
+  recommendFor: string[];
   bio: string;
   naverBookingUrl: string;
-  avatarColor: string;
   followerCount: number;
   factReport: DesignerFactReport;
   notices: DesignerNotice[];
@@ -77,14 +90,19 @@ export interface HairWork {
   customerHair: HairProfile;
   durationMinutes: number;
   priceRange: string;
+  recommendedConcern: string;
   beforeConcern: string;
   procedureSummary: string;
   homeCareTip: string;
   visualPreset: VisualPreset;
-  imageUrl?: string;
+  imageUrl: string;
+  relatedStoryId?: string;
+  customerId?: string;
   createdDaysAgo: number;
   savedCount: number;
 }
+
+export type StoryMood = "변신 성공기" | "고민·투표" | "집손질 꿀팁";
 
 export type LoungeTopic =
   | "머리 고민"
@@ -92,11 +110,21 @@ export type LoungeTopic =
   | "홈케어·드라이"
   | "변신·후기";
 
+export interface LoungePoll {
+  question: string;
+  optionA: string;
+  optionB: string;
+  votesA: number;
+  votesB: number;
+  hairInsight: string;
+}
+
 export interface LoungeComment {
   id: string;
   postId: string;
   authorType: "customer" | "designer";
   authorName: string;
+  customerId?: string;
   designerId?: string;
   hairProfile?: HairProfile;
   body: string;
@@ -105,13 +133,19 @@ export interface LoungeComment {
 
 export interface LoungePost {
   id: string;
+  customerId?: string;
+  mood: StoryMood;
   topic: LoungeTopic;
   title: string;
   body: string;
+  illustrationUrl: string;
   authorAlias: string;
   hairProfile: HairProfile;
   createdLabel: string;
-  likesCount: number;
+  empathyCount: number;
+  styleLikeCount: number;
+  linkedWorkId?: string;
+  poll?: LoungePoll;
   comments: LoungeComment[];
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   BadgeCheck,
@@ -20,48 +20,58 @@ import {
 } from "@/lib/hair-matching";
 import { HairProfileEditor } from "@/components/hair-profile-sheet";
 import { WorkVisual } from "@/components/work-visual";
-import type { Designer, HairWork } from "@/types/hair";
+import type { Designer, HairWork, LoungePost } from "@/types/hair";
 
-type MyHairTab = "works" | "designers" | "inquiries";
+type MyHairTab = "saved" | "designers" | "inquiries";
 
 export function MyHairView() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialParam = searchParams.get("tab");
-  const initialTab: MyHairTab =
-    initialParam === "designers" || initialParam === "inquiries"
-      ? initialParam
-      : "works";
+  const tabParam = searchParams.get("tab");
+  const tab: MyHairTab =
+    tabParam === "designers" || tabParam === "inquiries" ? tabParam : "saved";
 
   const {
     hairProfile,
     setHairProfile,
     clearHairProfile,
+    allPosts,
     savedWorkIds,
+    savedPostIds,
     toggleSaveWork,
+    toggleSavePost,
     followedDesignerIds,
     toggleFollowDesigner,
     inquiries,
   } = useHairStore();
 
-  const [tab, setTab] = useState<MyHairTab>(initialTab);
   const [editing, setEditing] = useState(false);
 
   const savedWorks = savedWorkIds
     .map((id) => getWorkById(id))
     .filter((item): item is HairWork => item !== undefined);
 
+  const savedPosts = savedPostIds
+    .map((id) => allPosts.find((post) => post.id === id))
+    .filter((item): item is LoungePost => item !== undefined);
+
   const followedDesigners = followedDesignerIds
     .map((id) => getDesignerById(id))
     .filter((item): item is Designer => item !== undefined);
 
+  const totalSavedCount = savedWorks.length + savedPosts.length;
+
+  const selectTab = (nextTab: MyHairTab) => {
+    const query = nextTab === "saved" ? "" : `?tab=${nextTab}`;
+    router.replace(`/my-hair${query}`, { scroll: false });
+  };
+
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
-        <h1 className="text-base font-bold text-[#1C1B19]">
-          내 모질 &amp; 저장함
-        </h1>
+        <h1 className="text-base font-bold text-[#1C1B19]">내 모질함</h1>
         <p className="text-[11px] text-[#63605A]">
-          로그인 없이 현재 브라우저에 내 모질과 단골·문의 기록이 저장됩니다.
+          로그인 없이 내 브라우저에 저장되는 나만의 헤어 스크랩북
         </p>
       </header>
 
@@ -79,7 +89,8 @@ export function MyHairView() {
                 </p>
               ) : (
                 <p className="mt-1 text-xs text-[#63605A]">
-                  아직 모질 프로필을 설정하지 않았습니다.
+                  모질을 설정하면 피드와 스타일에서 나와 비슷한 머리만 딱 골라
+                  표시해 드려요.
                 </p>
               )}
             </div>
@@ -88,7 +99,10 @@ export function MyHairView() {
               {hairProfile ? (
                 <button
                   type="button"
-                  onClick={clearHairProfile}
+                  onClick={() => {
+                    clearHairProfile();
+                    setEditing(false);
+                  }}
                   className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#ECE9E2] px-2.5 py-1.5 text-[11px] font-medium text-[#63605A]"
                 >
                   <RotateCcw className="h-3 w-3" />
@@ -97,11 +111,16 @@ export function MyHairView() {
               ) : null}
               <button
                 type="button"
+                aria-expanded={editing}
                 onClick={() => {
+                  if (editing) {
+                    setEditing(false);
+                    return;
+                  }
                   if (!hairProfile) {
                     setHairProfile(DEFAULT_HAIR_PROFILE);
                   }
-                  setEditing((prev) => !prev);
+                  setEditing(true);
                 }}
                 className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1B19] px-3 py-1.5 text-[11px] font-semibold text-white"
               >
@@ -121,32 +140,42 @@ export function MyHairView() {
         </section>
 
         <div>
-          <div className="grid grid-cols-3 rounded-xl bg-[#F3F1EC] p-1 text-xs font-semibold">
+          <div
+            role="tablist"
+            aria-label="내 모질함 탭"
+            className="grid grid-cols-3 rounded-xl bg-[#F3F1EC] p-1 text-xs font-semibold"
+          >
             <button
               type="button"
-              onClick={() => setTab("works")}
+              role="tab"
+              aria-selected={tab === "saved"}
+              onClick={() => selectTab("saved")}
               className={`rounded-lg py-1.5 transition-colors ${
-                tab === "works"
+                tab === "saved"
                   ? "bg-white text-[#1C1B19] shadow-xs"
                   : "text-[#63605A]"
               }`}
             >
-              스크랩 ({savedWorks.length})
+              저장함 ({totalSavedCount})
             </button>
             <button
               type="button"
-              onClick={() => setTab("designers")}
+              role="tab"
+              aria-selected={tab === "designers"}
+              onClick={() => selectTab("designers")}
               className={`rounded-lg py-1.5 transition-colors ${
                 tab === "designers"
                   ? "bg-white text-[#1C1B19] shadow-xs"
                   : "text-[#63605A]"
               }`}
             >
-              단골 ({followedDesigners.length})
+              관심 디자이너 ({followedDesigners.length})
             </button>
             <button
               type="button"
-              onClick={() => setTab("inquiries")}
+              role="tab"
+              aria-selected={tab === "inquiries"}
+              onClick={() => selectTab("inquiries")}
               className={`rounded-lg py-1.5 transition-colors ${
                 tab === "inquiries"
                   ? "bg-white text-[#1C1B19] shadow-xs"
@@ -157,55 +186,124 @@ export function MyHairView() {
             </button>
           </div>
 
-          {tab === "works" ? (
-            savedWorks.length === 0 ? (
+          {tab === "saved" ? (
+            totalSavedCount === 0 ? (
               <div className="mt-3 rounded-2xl border border-[#ECE9E2] bg-white p-6 text-center">
                 <p className="text-xs font-semibold text-[#1C1B19]">
-                  스크랩한 작업물이 아직 없습니다
+                  저장한 사연이나 스타일이 아직 없어요
                 </p>
                 <p className="mt-1 text-[11px] text-[#63605A]">
-                  탐색 피드에서 내 모질과 비슷한 시술 하트를 눌러 모아보세요.
+                  피드에서 마음에 드는 사연이나 헤어 스타일을 저장해 두세요.
                 </p>
-                <Link
-                  href="/"
-                  className="mt-3 inline-block rounded-xl bg-[#1C1B19] px-4 py-2 text-xs font-semibold text-white"
-                >
-                  작업물 둘러보기
-                </Link>
+                <div className="mt-3 flex justify-center gap-2">
+                  <Link
+                    href="/"
+                    className="rounded-xl border border-[#ECE9E2] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1B19]"
+                  >
+                    일상 피드 보기
+                  </Link>
+                  <Link
+                    href="/cut"
+                    className="rounded-xl bg-[#1C1B19] px-3.5 py-2 text-xs font-semibold text-white"
+                  >
+                    스타일 구경하기
+                  </Link>
+                </div>
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                {savedWorks.map((work) => (
-                  <div
-                    key={work.id}
-                    className="relative overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white"
-                  >
-                    <Link href={`/works/${work.id}`} className="block">
-                      <WorkVisual
-                        preset={work.visualPreset}
-                        imageUrl={work.imageUrl}
-                        alt={work.title}
-                        variant="card"
-                      />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => toggleSaveWork(work.id)}
-                      aria-label="스크랩 해제"
-                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#C85A32]"
-                    >
-                      <Heart className="h-3.5 w-3.5 fill-[#C85A32]" />
-                    </button>
-                    <Link href={`/works/${work.id}`} className="block p-2.5">
-                      <p className="line-clamp-2 text-xs font-semibold text-[#1C1B19]">
-                        {work.title}
-                      </p>
-                      <p className="mt-1 truncate text-[11px] text-[#63605A]">
-                        {formatHairShort(work.customerHair)}
-                      </p>
-                    </Link>
+              <div className="mt-3 space-y-4">
+                {savedPosts.length > 0 ? (
+                  <div>
+                    <h2 className="mb-2 text-xs font-bold text-[#63605A]">
+                      저장한 이웃 사연 ({savedPosts.length})
+                    </h2>
+                    <div className="space-y-2.5">
+                      {savedPosts.map((post) => (
+                        <div
+                          key={post.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white p-3"
+                        >
+                          <Link
+                            href={`/lounge/${post.id}`}
+                            className="flex min-w-0 items-center gap-3"
+                          >
+                            <div className="h-12 w-14 shrink-0 overflow-hidden rounded-xl border border-[#ECE9E2]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={post.illustrationUrl}
+                                alt={post.title}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-semibold text-[#C85A32]">
+                                {post.mood}
+                              </span>
+                              <p className="line-clamp-1 text-xs font-bold text-[#1C1B19]">
+                                {post.title}
+                              </p>
+                              <p className="text-[11px] text-[#63605A]">
+                                {post.authorAlias}
+                              </p>
+                            </div>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => toggleSavePost(post.id)}
+                            aria-label={`${post.title} 사연 저장 해제`}
+                            className="shrink-0 p-1.5 text-[#C85A32]"
+                          >
+                            <Bookmark className="h-4 w-4 fill-[#C85A32]" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                ) : null}
+
+                {savedWorks.length > 0 ? (
+                  <div>
+                    <h2 className="mb-2 text-xs font-bold text-[#63605A]">
+                      스크랩한 스타일 ({savedWorks.length})
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3">
+                      {savedWorks.map((work) => (
+                        <div
+                          key={work.id}
+                          className="relative overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white"
+                        >
+                          <Link href={`/works/${work.id}`} className="block">
+                            <WorkVisual
+                              preset={work.visualPreset}
+                              imageUrl={work.imageUrl}
+                              alt={work.title}
+                              variant="card"
+                            />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => toggleSaveWork(work.id)}
+                            aria-label={`${work.title} 스크랩 해제`}
+                            className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#C85A32]"
+                          >
+                            <Heart className="h-3.5 w-3.5 fill-[#C85A32]" />
+                          </button>
+                          <Link
+                            href={`/works/${work.id}`}
+                            className="block p-2.5"
+                          >
+                            <p className="line-clamp-2 text-xs font-semibold text-[#1C1B19]">
+                              {work.title}
+                            </p>
+                            <p className="mt-1 truncate text-[11px] text-[#63605A]">
+                              {formatHairShort(work.customerHair)}
+                            </p>
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             )
           ) : null}
@@ -214,17 +312,17 @@ export function MyHairView() {
             followedDesigners.length === 0 ? (
               <div className="mt-3 rounded-2xl border border-[#ECE9E2] bg-white p-6 text-center">
                 <p className="text-xs font-semibold text-[#1C1B19]">
-                  저장한 단골 디자이너가 없습니다
+                  저장한 관심 디자이너가 없습니다
                 </p>
                 <p className="mt-1 text-[11px] text-[#63605A]">
-                  단골로 저장하면 휴무·빈 타임·근무지 이동 소식을 한눈에 볼 수
-                  있습니다.
+                  마음에 드는 목동 디자이너를 저장하면 빈 타임·휴무 소식을
+                  모아볼 수 있어요.
                 </p>
                 <Link
                   href="/designers"
                   className="mt-3 inline-block rounded-xl bg-[#1C1B19] px-4 py-2 text-xs font-semibold text-white"
                 >
-                  목동 디자이너 보기
+                  목동 디자이너 3인 보기
                 </Link>
               </div>
             ) : (
@@ -238,11 +336,13 @@ export function MyHairView() {
                       href={`/designers/${designer.id}`}
                       className="flex min-w-0 items-center gap-3"
                     >
-                      <div
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                        style={{ backgroundColor: designer.avatarColor }}
-                      >
-                        {designer.name.slice(0, 1)}
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-[#ECE9E2] bg-[#FAF6F0]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={designer.avatarUrl}
+                          alt={designer.name}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1">
@@ -261,6 +361,7 @@ export function MyHairView() {
                     <button
                       type="button"
                       onClick={() => toggleFollowDesigner(designer.id)}
+                      aria-label={`${designer.name} 디자이너 관심 저장 해제`}
                       className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C85A32] bg-[#FDF0EB] px-2.5 py-1 text-[11px] font-semibold text-[#C85A32]"
                     >
                       <Bookmark className="h-3 w-3 fill-[#C85A32]" />

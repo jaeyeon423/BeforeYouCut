@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ClipboardCheck, X } from "lucide-react";
 import { useHairStore } from "@/context/hair-store";
 import { HairProfileEditor } from "@/components/hair-profile-sheet";
@@ -63,6 +63,24 @@ export function PreConsultSheet({
     null,
   );
 
+  const handleClose = useCallback(() => {
+    setSubmittedCard(null);
+    setShowHairEdit(false);
+    setMemo("");
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleClose, isOpen]);
+
   if (!isOpen) return null;
 
   const toggleFlag = (flag: string) => {
@@ -93,13 +111,6 @@ export function PreConsultSheet({
       memo,
     });
     setSubmittedCard(created);
-  };
-
-  const handleClose = () => {
-    setSubmittedCard(null);
-    setShowHairEdit(false);
-    setMemo("");
-    onClose();
   };
 
   return (
@@ -161,7 +172,9 @@ export function PreConsultSheet({
                   {submittedCard.designerName} 디자이너 ·{" "}
                   {submittedCard.desiredCategory}
                 </span>
-                <span className="text-[#969188]">{submittedCard.createdAtLabel}</span>
+                <span className="text-[#969188]">
+                  {submittedCard.createdAtLabel}
+                </span>
               </div>
               <dl className="mt-3 space-y-2">
                 <div>
@@ -171,7 +184,9 @@ export function PreConsultSheet({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-[#969188]">최근 1년 시술 이력</dt>
+                  <dt className="text-[11px] text-[#969188]">
+                    최근 1년 시술 이력
+                  </dt>
                   <dd className="mt-0.5 text-[#1C1B19]">
                     {submittedCard.historyFlags.join(", ")}
                   </dd>
@@ -185,7 +200,9 @@ export function PreConsultSheet({
                 {submittedCard.memo ? (
                   <div>
                     <dt className="text-[11px] text-[#969188]">한 줄 메모</dt>
-                    <dd className="mt-0.5 text-[#1C1B19]">{submittedCard.memo}</dd>
+                    <dd className="mt-0.5 text-[#1C1B19]">
+                      {submittedCard.memo}
+                    </dd>
                   </div>
                 ) : null}
               </dl>
@@ -218,6 +235,7 @@ export function PreConsultSheet({
                 </span>
                 <button
                   type="button"
+                  aria-expanded={showHairEdit}
                   onClick={() => setShowHairEdit((prev) => !prev)}
                   className="text-xs font-medium text-[#C85A32]"
                 >
@@ -245,6 +263,7 @@ export function PreConsultSheet({
                     <button
                       key={item}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setCategory(item)}
                       className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
                         active
@@ -270,6 +289,7 @@ export function PreConsultSheet({
                     <button
                       key={flag}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleFlag(flag)}
                       className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
@@ -295,6 +315,7 @@ export function PreConsultSheet({
                     <button
                       key={slot}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setPreferredWindow(slot)}
                       className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
                         active

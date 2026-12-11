@@ -11,21 +11,29 @@ import {
 } from "react";
 import { MOKDONG_LOUNGE_POSTS } from "@/data/mokdong-seed";
 import type {
+  CurlType,
+  DamageType,
+  DensityType,
   HairProfile,
   LoungeComment,
   LoungePost,
   LoungeTopic,
   PreConsultInquiry,
   ProcedureCategory,
+  StoryMood,
+  ThicknessType,
 } from "@/types/hair";
 
-const STORAGE_KEY = "byc_stage1_state_v1";
+const STORAGE_KEY = "byc_v2_customer_state";
 
 interface PersistedState {
   hairProfile: HairProfile | null;
   savedWorkIds: string[];
+  savedPostIds: string[];
   followedDesignerIds: string[];
-  likedPostIds: string[];
+  empathyPostIds: string[];
+  cheeredPostIds: string[];
+  pollVotes: Record<string, "A" | "B">;
   userPosts: LoungePost[];
   userCommentsByPost: Record<string, LoungeComment[]>;
   inquiries: PreConsultInquiry[];
@@ -34,8 +42,11 @@ interface PersistedState {
 const INITIAL_PERSISTED_STATE: PersistedState = {
   hairProfile: null,
   savedWorkIds: [],
+  savedPostIds: [],
   followedDesignerIds: [],
-  likedPostIds: [],
+  empathyPostIds: [],
+  cheeredPostIds: [],
+  pollVotes: {},
   userPosts: [],
   userCommentsByPost: {},
   inquiries: [],
@@ -50,13 +61,18 @@ interface HairStoreContextValue extends PersistedState {
   setHairProfile: (profile: HairProfile) => void;
   clearHairProfile: () => void;
   toggleSaveWork: (workId: string) => void;
+  toggleSavePost: (postId: string) => void;
   toggleFollowDesigner: (designerId: string) => void;
-  toggleLikePost: (postId: string) => void;
+  toggleEmpathyPost: (postId: string) => void;
+  toggleCheerPost: (postId: string) => void;
+  votePoll: (postId: string, choice: "A" | "B") => void;
   addLoungePost: (input: {
+    mood?: StoryMood;
     topic: LoungeTopic;
     title: string;
     body: string;
     hairProfile: HairProfile;
+    illustrationUrl?: string;
   }) => LoungePost;
   addLoungeComment: (input: {
     postId: string;
@@ -76,29 +92,248 @@ interface HairStoreContextValue extends PersistedState {
 
 const HairStoreContext = createContext<HairStoreContextValue | null>(null);
 
+const VALID_CURLS: ReadonlySet<CurlType> = new Set([
+  "straight",
+  "wavy",
+  "curly",
+]);
+const VALID_THICKNESSES: ReadonlySet<ThicknessType> = new Set([
+  "thin",
+  "medium",
+  "thick",
+]);
+const VALID_DENSITIES: ReadonlySet<DensityType> = new Set([
+  "low",
+  "medium",
+  "high",
+]);
+const VALID_DAMAGES: ReadonlySet<DamageType> = new Set([
+  "healthy",
+  "processed",
+  "bleached",
+]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function parseHairProfile(value: unknown): HairProfile | null {
+  if (!isPlainRecord(value)) return null;
+  const { curl, thickness, density, damage } = value;
+  if (
+    typeof curl === "string" &&
+    VALID_CURLS.has(curl as CurlType) &&
+    typeof thickness === "string" &&
+    VALID_THICKNESSES.has(thickness as ThicknessType) &&
+    typeof density === "string" &&
+    VALID_DENSITIES.has(density as DensityType) &&
+    typeof damage === "string" &&
+    VALID_DAMAGES.has(damage as DamageType)
+  ) {
+    return {
+      curl: curl as CurlType,
+      thickness: thickness as ThicknessType,
+      density: density as DensityType,
+      damage: damage as DamageType,
+    };
+  }
+  return null;
+}
+
+function parsePollVotes(value: unknown): Record<string, "A" | "B"> {
+  if (!isPlainRecord(value)) return {};
+  const result: Record<string, "A" | "B"> = {};
+  for (const [key, choice] of Object.entries(value)) {
+    if (choice === "A" || choice === "B") {
+      result[key] = choice;
+    }
+  }
+  return result;
+}
+
+function parseComment(value: unknown): LoungeComment | null {
+  if (!isPlainRecord(value)) return null;
+  if (
+    typeof value.id !== "string" ||
+    typeof value.postId !== "string" ||
+    (value.authorType !== "customer" && value.authorType !== "designer") ||
+    typeof value.authorName !== "string" ||
+    typeof value.body !== "string" ||
+    typeof value.createdLabel !== "string"
+  ) {
+    return null;
+  }
+
+  return {
+    id: value.id,
+    postId: value.postId,
+    authorType: value.authorType,
+    authorName: value.authorName,
+    customerId: typeof value.customerId === "string" ? value.customerId : undefined,
+    designerId: typeof value.designerId === "string" ? value.designerId : undefined,
+    hairProfile: parseHairProfile(value.hairProfile) ?? undefined,
+    body: value.body,
+    createdLabel: value.createdLabel,
+  };
+}
+
+function parseUserPosts(value: unknown): LoungePost[] {
+  if (!Array.isArray(value)) return [];
+  const posts: LoungePost[] = [];
+  for (const item of value) {
+    if (!isPlainRecord(item)) continue;
+    const hairProfile = parseHairProfile(item.hairProfile);
+    if (
+      !hairProfile ||
+      typeof item.id !== "string" ||
+      typeof item.title !== "string" ||
+      typeof item.body !== "string" ||
+      typeof item.illustrationUrl !== "string" ||
+      typeof item.authorAlias !== "string" ||
+      typeof item.createdLabel !== "string"
+    ) {
+      continue;
+    }
+
+    const mood: StoryMood =
+      item.mood === "변신 성공기" ||
+      item.mood === "고민·투표" ||
+      item.mood === "집손질 꿀팁"
+        ? item.mood
+        : "고민·투표";
+
+    const topic: LoungeTopic =
+      item.topic === "머리 고민" ||
+      item.topic === "스타일 질문" ||
+      item.topic === "홈케어·드라이" ||
+      item.topic === "변신·후기"
+        ? item.topic
+        : "머리 고민";
+
+    const comments = Array.isArray(item.comments)
+      ? item.comments
+          .map(parseComment)
+          .filter((c): c is LoungeComment => c !== null)
+      : [];
+
+    posts.push({
+      id: item.id,
+      customerId: typeof item.customerId === "string" ? item.customerId : undefined,
+      mood,
+      topic,
+      title: item.title,
+      body: item.body,
+      illustrationUrl: item.illustrationUrl,
+      authorAlias: item.authorAlias,
+      hairProfile,
+      createdLabel: item.createdLabel,
+      empathyCount: typeof item.empathyCount === "number" ? item.empathyCount : 0,
+      styleLikeCount:
+        typeof item.styleLikeCount === "number" ? item.styleLikeCount : 0,
+      linkedWorkId:
+        typeof item.linkedWorkId === "string" ? item.linkedWorkId : undefined,
+      comments,
+    });
+  }
+  return posts;
+}
+
+function parseUserCommentsByPost(
+  value: unknown,
+): Record<string, LoungeComment[]> {
+  if (!isPlainRecord(value)) return {};
+  const result: Record<string, LoungeComment[]> = {};
+  for (const [postId, list] of Object.entries(value)) {
+    if (!Array.isArray(list)) continue;
+    result[postId] = list
+      .map(parseComment)
+      .filter((c): c is LoungeComment => c !== null);
+  }
+  return result;
+}
+
+function parseInquiries(value: unknown): PreConsultInquiry[] {
+  if (!Array.isArray(value)) return [];
+  const result: PreConsultInquiry[] = [];
+  for (const item of value) {
+    if (!isPlainRecord(item)) continue;
+    const hairProfile = parseHairProfile(item.hairProfile);
+    if (
+      !hairProfile ||
+      typeof item.id !== "string" ||
+      typeof item.designerId !== "string" ||
+      typeof item.designerName !== "string" ||
+      typeof item.desiredCategory !== "string" ||
+      typeof item.preferredWindow !== "string" ||
+      typeof item.memo !== "string" ||
+      typeof item.createdAtLabel !== "string"
+    ) {
+      continue;
+    }
+
+    const desiredCategory: ProcedureCategory =
+      item.desiredCategory === "커트" ||
+      item.desiredCategory === "펌" ||
+      item.desiredCategory === "염색" ||
+      item.desiredCategory === "매직·복구"
+        ? item.desiredCategory
+        : "커트";
+
+    result.push({
+      id: item.id,
+      designerId: item.designerId,
+      designerName: item.designerName,
+      hairProfile,
+      desiredCategory,
+      historyFlags: parseStringArray(item.historyFlags),
+      preferredWindow: item.preferredWindow,
+      memo: item.memo,
+      createdAtLabel: item.createdAtLabel,
+    });
+  }
+  return result;
+}
+
+function toggleIdInList(list: string[], id: string): string[] {
+  return list.includes(id)
+    ? list.filter((item) => item !== id)
+    : [id, ...list];
+}
+
 function safeParseState(raw: string | null): PersistedState {
   if (!raw) return INITIAL_PERSISTED_STATE;
 
   try {
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainRecord(parsed)) return INITIAL_PERSISTED_STATE;
+
     return {
-      hairProfile: parsed.hairProfile ?? null,
-      savedWorkIds: Array.isArray(parsed.savedWorkIds) ? parsed.savedWorkIds : [],
-      followedDesignerIds: Array.isArray(parsed.followedDesignerIds)
-        ? parsed.followedDesignerIds
-        : [],
-      likedPostIds: Array.isArray(parsed.likedPostIds) ? parsed.likedPostIds : [],
-      userPosts: Array.isArray(parsed.userPosts) ? parsed.userPosts : [],
-      userCommentsByPost:
-        parsed.userCommentsByPost && typeof parsed.userCommentsByPost === "object"
-          ? parsed.userCommentsByPost
-          : {},
-      inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+      hairProfile: parseHairProfile(parsed.hairProfile),
+      savedWorkIds: parseStringArray(parsed.savedWorkIds),
+      savedPostIds: parseStringArray(parsed.savedPostIds),
+      followedDesignerIds: parseStringArray(parsed.followedDesignerIds),
+      empathyPostIds: parseStringArray(parsed.empathyPostIds),
+      cheeredPostIds: parseStringArray(parsed.cheeredPostIds),
+      pollVotes: parsePollVotes(parsed.pollVotes),
+      userPosts: parseUserPosts(parsed.userPosts),
+      userCommentsByPost: parseUserCommentsByPost(parsed.userCommentsByPost),
+      inquiries: parseInquiries(parsed.inquiries),
     };
   } catch {
     return INITIAL_PERSISTED_STATE;
   }
 }
+
+const MOOD_DEFAULT_ILLUSTRATION: Record<StoryMood, string> = {
+  "변신 성공기": "/illustrations/story-yuna-bob.jpg",
+  "고민·투표": "/illustrations/story-jimin-dilemma.jpg",
+  "집손질 꿀팁": "/illustrations/story-soyul-recovery.jpg",
+};
 
 export function HairStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(INITIAL_PERSISTED_STATE);
@@ -106,8 +341,13 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
   const [isProfileSheetOpen, setIsProfileSheetOpen] = useState(false);
 
   useEffect(() => {
-    const loaded = safeParseState(window.localStorage.getItem(STORAGE_KEY));
-    // Hydrate from localStorage after mount to keep server/client initial HTML identical.
+    let loaded = INITIAL_PERSISTED_STATE;
+    try {
+      loaded = safeParseState(window.localStorage.getItem(STORAGE_KEY));
+    } catch {
+      loaded = INITIAL_PERSISTED_STATE;
+    }
+    // Hydrate from localStorage after mount so initial SSR and client HTML match.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(loaded);
     setHydrated(true);
@@ -134,57 +374,80 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleSaveWork = useCallback((workId: string) => {
-    setState((prev) => {
-      const exists = prev.savedWorkIds.includes(workId);
-      return {
-        ...prev,
-        savedWorkIds: exists
-          ? prev.savedWorkIds.filter((id) => id !== workId)
-          : [workId, ...prev.savedWorkIds],
-      };
-    });
+    setState((prev) => ({
+      ...prev,
+      savedWorkIds: toggleIdInList(prev.savedWorkIds, workId),
+    }));
+  }, []);
+
+  const toggleSavePost = useCallback((postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      savedPostIds: toggleIdInList(prev.savedPostIds, postId),
+    }));
   }, []);
 
   const toggleFollowDesigner = useCallback((designerId: string) => {
-    setState((prev) => {
-      const exists = prev.followedDesignerIds.includes(designerId);
-      return {
-        ...prev,
-        followedDesignerIds: exists
-          ? prev.followedDesignerIds.filter((id) => id !== designerId)
-          : [designerId, ...prev.followedDesignerIds],
-      };
-    });
+    setState((prev) => ({
+      ...prev,
+      followedDesignerIds: toggleIdInList(prev.followedDesignerIds, designerId),
+    }));
   }, []);
 
-  const toggleLikePost = useCallback((postId: string) => {
-    setState((prev) => {
-      const exists = prev.likedPostIds.includes(postId);
-      return {
-        ...prev,
-        likedPostIds: exists
-          ? prev.likedPostIds.filter((id) => id !== postId)
-          : [...prev.likedPostIds, postId],
-      };
-    });
+  const toggleEmpathyPost = useCallback((postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      empathyPostIds: toggleIdInList(prev.empathyPostIds, postId),
+    }));
+  }, []);
+
+  const toggleCheerPost = useCallback((postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      cheeredPostIds: toggleIdInList(prev.cheeredPostIds, postId),
+    }));
+  }, []);
+
+  const votePoll = useCallback((postId: string, choice: "A" | "B") => {
+    setState((prev) => ({
+      ...prev,
+      pollVotes: {
+        ...prev.pollVotes,
+        [postId]: choice,
+      },
+    }));
   }, []);
 
   const addLoungePost = useCallback(
     (input: {
+      mood?: StoryMood;
       topic: LoungeTopic;
       title: string;
       body: string;
       hairProfile: HairProfile;
+      illustrationUrl?: string;
     }): LoungePost => {
+      const mood: StoryMood =
+        input.mood ??
+        (input.topic === "변신·후기"
+          ? "변신 성공기"
+          : input.topic === "홈케어·드라이"
+            ? "집손질 꿀팁"
+            : "고민·투표");
+
       const newPost: LoungePost = {
         id: `user-post-${Date.now()}`,
+        mood,
         topic: input.topic,
         title: input.title.trim(),
         body: input.body.trim(),
-        authorAlias: "목동 익명 이웃",
+        illustrationUrl:
+          input.illustrationUrl ?? MOOD_DEFAULT_ILLUSTRATION[mood],
+        authorAlias: "목동 새 이웃",
         hairProfile: input.hairProfile,
         createdLabel: "방금 전",
-        likesCount: 0,
+        empathyCount: 0,
+        styleLikeCount: 0,
         comments: [],
       };
 
@@ -208,7 +471,7 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
         id: `user-comment-${Date.now()}`,
         postId: input.postId,
         authorType: "customer",
-        authorName: "목동 익명 이웃",
+        authorName: "목동 새 이웃",
         hairProfile: input.hairProfile ?? undefined,
         body: input.body.trim(),
         createdLabel: "방금 전",
@@ -298,8 +561,11 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
       setHairProfile,
       clearHairProfile,
       toggleSaveWork,
+      toggleSavePost,
       toggleFollowDesigner,
-      toggleLikePost,
+      toggleEmpathyPost,
+      toggleCheerPost,
+      votePoll,
       addLoungePost,
       addLoungeComment,
       submitInquiry,
@@ -314,8 +580,11 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
       setHairProfile,
       clearHairProfile,
       toggleSaveWork,
+      toggleSavePost,
       toggleFollowDesigner,
-      toggleLikePost,
+      toggleEmpathyPost,
+      toggleCheerPost,
+      votePoll,
       addLoungePost,
       addLoungeComment,
       submitInquiry,

@@ -6,22 +6,35 @@ import { useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
-  Heart,
+  Bookmark,
+  ChevronRight,
   MessageSquare,
   Send,
   ShieldAlert,
 } from "lucide-react";
-import { getDesignerById } from "@/data/mokdong-seed";
+import {
+  getCustomerById,
+  getDesignerById,
+  getWorkById,
+} from "@/data/mokdong-seed";
 import { useHairStore } from "@/context/hair-store";
 import { validateLoungeText } from "@/lib/hair-matching";
 import { HairBadgeRow } from "@/components/hair-badge";
+import { WorkVisual } from "@/components/work-visual";
 
 export function LoungeDetailView({ postId }: { postId: string }) {
   const {
+    hydrated,
     allPosts,
     hairProfile,
-    likedPostIds,
-    toggleLikePost,
+    empathyPostIds,
+    cheeredPostIds,
+    savedPostIds,
+    pollVotes,
+    toggleEmpathyPost,
+    toggleCheerPost,
+    toggleSavePost,
+    votePoll,
     addLoungeComment,
   } = useHairStore();
 
@@ -30,10 +43,37 @@ export function LoungeDetailView({ postId }: { postId: string }) {
 
   const post = allPosts.find((item) => item.id === postId);
   if (!post) {
+    if (!hydrated) {
+      return (
+        <div className="px-4 py-12 text-center text-xs text-[#969188]">
+          사연을 불러오는 중입니다...
+        </div>
+      );
+    }
     notFound();
   }
 
-  const liked = likedPostIds.includes(post.id);
+  const customer = post.customerId
+    ? getCustomerById(post.customerId)
+    : undefined;
+  const linkedWork = post.linkedWorkId
+    ? getWorkById(post.linkedWorkId)
+    : undefined;
+  const linkedDesigner = linkedWork
+    ? getDesignerById(linkedWork.designerId)
+    : undefined;
+
+  const hasEmpathy = empathyPostIds.includes(post.id);
+  const hasCheer = cheeredPostIds.includes(post.id);
+  const isSaved = savedPostIds.includes(post.id);
+
+  const vote = pollVotes[post.id];
+  const pollTotalA = (post.poll?.votesA ?? 0) + (vote === "A" ? 1 : 0);
+  const pollTotalB = (post.poll?.votesB ?? 0) + (vote === "B" ? 1 : 0);
+  const pollTotal = pollTotalA + pollTotalB;
+  const pollPctA =
+    pollTotal > 0 ? Math.round((pollTotalA / pollTotal) * 100) : 50;
+  const pollPctB = 100 - pollPctA;
 
   const handleSubmitComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,62 +96,182 @@ export function LoungeDetailView({ postId }: { postId: string }) {
     <div>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
         <Link
-          href="/lounge"
+          href="/"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1B19]"
         >
           <ArrowLeft className="h-4 w-4" />
-          라운지로
+          일상 피드로
         </Link>
-        <span className="rounded-md bg-[#F3F1EC] px-2 py-0.5 text-[11px] font-semibold text-[#63605A]">
-          {post.topic}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-md bg-[#F3F1EC] px-2 py-0.5 text-[11px] font-semibold text-[#63605A]">
+            {post.mood}
+          </span>
+          <button
+            type="button"
+            onClick={() => toggleSavePost(post.id)}
+            aria-pressed={isSaved}
+            aria-label={isSaved ? "사연 저장 해제" : "사연 저장"}
+            className="rounded-full p-1 text-[#63605A]"
+          >
+            <Bookmark
+              className={`h-4 w-4 ${
+                isSaved ? "fill-[#C85A32] text-[#C85A32]" : ""
+              }`}
+            />
+          </button>
+        </div>
       </header>
 
       <div className="space-y-4 px-4 py-4">
-        <article className="rounded-2xl border border-[#ECE9E2] bg-white p-4">
-          <div className="flex items-center justify-between text-xs text-[#969188]">
-            <span>{post.authorAlias} · 방문 매장 비공개</span>
-            <span>{post.createdLabel}</span>
-          </div>
+        <article className="overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white">
+          <WorkVisual
+            imageUrl={post.illustrationUrl}
+            alt={post.title}
+            variant="story"
+          />
 
-          <h1 className="mt-2 text-base font-bold leading-snug text-[#1C1B19]">
-            {post.title}
-          </h1>
+          <div className="p-4">
+            <div className="flex items-center justify-between text-xs text-[#969188]">
+              <span className="font-medium text-[#63605A]">
+                {post.authorAlias} · {customer?.area ?? "목동"}
+              </span>
+              <span>{post.createdLabel}</span>
+            </div>
 
-          <div className="mt-2.5">
-            <HairBadgeRow profile={post.hairProfile} />
-          </div>
+            <h1 className="mt-2 text-base font-bold leading-snug text-[#1C1B19]">
+              {post.title}
+            </h1>
 
-          <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#1C1B19]">
-            {post.body}
-          </p>
+            <div className="mt-2.5">
+              <HairBadgeRow profile={post.hairProfile} />
+            </div>
 
-          <div className="mt-4 flex items-center gap-4 border-t border-[#ECE9E2] pt-3">
-            <button
-              type="button"
-              onClick={() => toggleLikePost(post.id)}
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums ${
-                liked ? "text-[#C85A32]" : "text-[#63605A]"
-              }`}
-            >
-              <Heart
-                className={`h-4 w-4 ${
-                  liked ? "fill-[#C85A32] text-[#C85A32]" : ""
-                }`}
-              />
-              공감 {post.likesCount + (liked ? 1 : 0)}
-            </button>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#63605A] tabular-nums">
-              <MessageSquare className="h-4 w-4" />
-              댓글 {post.comments.length}
-            </span>
+            <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#1C1B19]">
+              {post.body}
+            </p>
+
+            {post.poll ? (
+              <div className="mt-4 space-y-2 rounded-xl border border-[#ECE9E2] bg-[#FAF6F0] p-3">
+                <p className="text-xs font-bold text-[#1C1B19]">
+                  {post.poll.question}
+                </p>
+                {(["A", "B"] as const).map((choice) => {
+                  const label =
+                    choice === "A" ? post.poll!.optionA : post.poll!.optionB;
+                  const pct = choice === "A" ? pollPctA : pollPctB;
+                  const isSelected = vote === choice;
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => votePoll(post.id, choice)}
+                      className={`relative w-full overflow-hidden rounded-lg border px-3 py-2 text-left text-xs ${
+                        isSelected
+                          ? "border-[#C85A32] bg-[#FDF0EB]/70"
+                          : "border-[#ECE9E2] bg-white"
+                      }`}
+                    >
+                      {vote ? (
+                        <span
+                          className={`absolute inset-y-0 left-0 ${
+                            isSelected ? "bg-[#C85A32]/18" : "bg-[#ECE9E2]/60"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span className="relative flex items-center justify-between">
+                        <span className="font-medium text-[#1C1B19]">
+                          {label}
+                        </span>
+                        {vote ? (
+                          <span className="font-bold tabular-nums">{pct}%</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+                {vote ? (
+                  <p className="text-[11px] font-medium text-[#63605A]">
+                    {post.poll.hairInsight}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECE9E2] pt-3">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={hasEmpathy}
+                  onClick={() => toggleEmpathyPost(post.id)}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                    hasEmpathy
+                      ? "bg-[#FDF0EB] text-[#C85A32]"
+                      : "bg-[#FAF9F6] text-[#63605A]"
+                  }`}
+                >
+                  <span>😭</span>
+                  공감돼요 {post.empathyCount + (hasEmpathy ? 1 : 0)}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hasCheer}
+                  onClick={() => toggleCheerPost(post.id)}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                    hasCheer
+                      ? "bg-[#EBF6F1] text-[#1D6F52]"
+                      : "bg-[#FAF9F6] text-[#63605A]"
+                  }`}
+                >
+                  <span>✨</span>
+                  머리 예뻐요 {post.styleLikeCount + (hasCheer ? 1 : 0)}
+                </button>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#63605A] tabular-nums">
+                <MessageSquare className="h-3.5 w-3.5" />
+                댓글 {post.comments.length}
+              </span>
+            </div>
           </div>
         </article>
+
+        {linkedWork && linkedDesigner ? (
+          <Link
+            href={`/works/${linkedWork.id}`}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white p-3.5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#ECE9E2]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={linkedWork.imageUrl}
+                  alt={linkedWork.title}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#C85A32]">
+                  이 사연과 연결된 스타일
+                </p>
+                <p className="truncate text-xs font-bold text-[#1C1B19]">
+                  {linkedWork.title}
+                </p>
+                <p className="truncate text-[11px] text-[#63605A]">
+                  {linkedWork.stylingLabel} · {linkedDesigner.name} (
+                  {linkedDesigner.area})
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#969188]" />
+          </Link>
+        ) : null}
 
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold text-[#1C1B19]">
-              모질 이웃 &amp; 현직 디자이너 의견 ({post.comments.length})
+              목동 이웃 &amp; 현직 디자이너 수다 ({post.comments.length})
             </h2>
             <span className="inline-flex items-center gap-1 text-[10px] text-[#3949AB]">
               <ShieldAlert className="h-3 w-3" />
@@ -156,7 +316,7 @@ export function LoungeDetailView({ postId }: { postId: string }) {
                         href={`/designers/${designer.id}`}
                         className="text-[11px] font-semibold text-[#3949AB] hover:underline"
                       >
-                        {designer.name} 디자이너 작업물 · 팩트% 보기 →
+                        {designer.name} 디자이너 스타일 · 팩트% 보기 →
                       </Link>
                     </div>
                   ) : null}
@@ -200,9 +360,14 @@ export function LoungeDetailView({ postId }: { postId: string }) {
               : "익명 이웃으로 댓글을 남길 수 있습니다."}
           </p>
           <div className="flex items-end gap-2">
+            <label htmlFor="lounge-comment-input" className="sr-only">
+              댓글 내용
+            </label>
             <textarea
+              id="lounge-comment-input"
               rows={2}
               value={commentText}
+              aria-invalid={commentError !== null}
               onChange={(e) => {
                 setCommentText(e.target.value);
                 if (commentError) setCommentError(null);
@@ -219,7 +384,10 @@ export function LoungeDetailView({ postId }: { postId: string }) {
             </button>
           </div>
           {commentError ? (
-            <p className="mt-2 rounded-lg bg-[#FDF0EB] px-2.5 py-1.5 text-[11px] font-medium text-[#C85A32]">
+            <p
+              role="alert"
+              className="mt-2 rounded-lg bg-[#FDF0EB] px-2.5 py-1.5 text-[11px] font-medium text-[#C85A32]"
+            >
               {commentError}
             </p>
           ) : null}

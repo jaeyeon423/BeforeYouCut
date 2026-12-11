@@ -5,13 +5,16 @@ import { useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
+  ChevronRight,
   Clock,
   ClipboardCheck,
   ExternalLink,
   Heart,
+  MessageCircleHeart,
   Sparkles,
   Wind,
 } from "lucide-react";
+import { getCustomerById } from "@/data/mokdong-seed";
 import { useHairStore } from "@/context/hair-store";
 import {
   CURL_LABELS,
@@ -22,7 +25,11 @@ import {
 } from "@/lib/hair-matching";
 import { WorkVisual } from "@/components/work-visual";
 import { PreConsultSheet } from "@/components/pre-consult-sheet";
-import { MIN_FACT_SAMPLE_COUNT, type Designer, type HairWork } from "@/types/hair";
+import {
+  MIN_FACT_SAMPLE_COUNT,
+  type Designer,
+  type HairWork,
+} from "@/types/hair";
 
 const MATCH_BADGE_MAP = {
   exact: { label: "일치", className: "bg-[#EBF6F1] text-[#1D6F52]" },
@@ -43,6 +50,9 @@ export function WorkDetailView({
 
   const isSaved = savedWorkIds.includes(work.id);
   const match = calculateHairMatch(hairProfile, work.customerHair);
+  const relatedCustomer = work.customerId
+    ? getCustomerById(work.customerId)
+    : undefined;
 
   const axisRows = [
     {
@@ -75,15 +85,16 @@ export function WorkDetailView({
     <div>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
         <Link
-          href="/"
+          href="/cut"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1B19]"
         >
           <ArrowLeft className="h-4 w-4" />
-          탐색으로
+          머리 자를 때로
         </Link>
         <button
           type="button"
           onClick={() => toggleSaveWork(work.id)}
+          aria-pressed={isSaved}
           className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
             isSaved
               ? "border-[#C85A32] bg-[#FDF0EB] text-[#C85A32]"
@@ -124,14 +135,41 @@ export function WorkDetailView({
           <h1 className="text-lg font-bold leading-snug text-[#1C1B19]">
             {work.title}
           </h1>
+          <p className="mt-1 text-xs font-medium text-[#C85A32]">
+            {work.recommendedConcern}
+          </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#63605A]">
             <span className="inline-flex items-center gap-1 tabular-nums">
               <Clock className="h-3.5 w-3.5 text-[#969188]" />
               약 {work.durationMinutes}분 소요
             </span>
-            <span className="font-semibold text-[#1C1B19]">{work.priceRange}</span>
+            <span className="font-semibold text-[#1C1B19]">
+              {work.priceRange}
+            </span>
           </div>
         </div>
+
+        {work.relatedStoryId ? (
+          <Link
+            href={`/lounge/${work.relatedStoryId}`}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#C85A32]/25 bg-[#FDF0EB]/70 p-3.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <MessageCircleHeart className="h-5 w-5 shrink-0 text-[#C85A32]" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#1C1B19]">
+                  이 머리를 한{" "}
+                  {relatedCustomer ? `'${relatedCustomer.name}'님` : "목동 이웃"}
+                  의 실제 사연 보기
+                </p>
+                <p className="truncate text-[11px] text-[#63605A]">
+                  집에서 직접 말려본 솔직 후기와 댓글 반응 확인하기
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#C85A32]" />
+          </Link>
+        ) : null}
 
         <section className="rounded-2xl border border-[#ECE9E2] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
@@ -214,11 +252,13 @@ export function WorkDetailView({
             className="flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <div
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                style={{ backgroundColor: designer.avatarColor }}
-              >
-                {designer.name.slice(0, 1)}
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-[#ECE9E2] bg-[#FAF6F0]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={designer.avatarUrl}
+                  alt={designer.name}
+                  className="h-full w-full object-cover"
+                />
               </div>
               <div>
                 <div className="flex items-center gap-1">
@@ -242,7 +282,7 @@ export function WorkDetailView({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-semibold text-[#63605A]">
+            <span className="shrink-0 text-xs font-semibold text-[#63605A]">
               프로필 →
             </span>
           </Link>
@@ -269,12 +309,14 @@ export function WorkDetailView({
         </section>
       </div>
 
-      <PreConsultSheet
-        designer={designer}
-        initialCategory={work.category}
-        isOpen={consultOpen}
-        onClose={() => setConsultOpen(false)}
-      />
+      {consultOpen ? (
+        <PreConsultSheet
+          designer={designer}
+          initialCategory={work.category}
+          isOpen={consultOpen}
+          onClose={() => setConsultOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

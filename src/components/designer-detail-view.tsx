@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Bell,
   Bookmark,
+  Check,
   ClipboardCheck,
   ExternalLink,
   MapPin,
@@ -47,35 +48,40 @@ export function DesignerDetailView({
     <div>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
         <Link
-          href="/designers"
+          href="/cut"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1B19]"
         >
           <ArrowLeft className="h-4 w-4" />
-          목동 디자이너
+          머리 자를 때로
         </Link>
 
         <button
           type="button"
           onClick={() => toggleFollowDesigner(designer.id)}
+          aria-pressed={isFollowed}
           className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
             isFollowed
               ? "border-[#C85A32] bg-[#FDF0EB] text-[#C85A32]"
               : "border-[#ECE9E2] bg-white text-[#63605A]"
           }`}
         >
-          <Bookmark className={`h-3.5 w-3.5 ${isFollowed ? "fill-[#C85A32]" : ""}`} />
-          {isFollowed ? "단골 저장됨" : "단골 저장"}
+          <Bookmark
+            className={`h-3.5 w-3.5 ${isFollowed ? "fill-[#C85A32]" : ""}`}
+          />
+          {isFollowed ? "관심 저장됨" : "관심 저장"}
         </button>
       </header>
 
       <div className="space-y-4 px-4 py-4">
         <section className="rounded-2xl border border-[#ECE9E2] bg-white p-4">
           <div className="flex items-start gap-3.5">
-            <div
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white"
-              style={{ backgroundColor: designer.avatarColor }}
-            >
-              {designer.name.slice(0, 1)}
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-[#ECE9E2] bg-[#FAF6F0]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={designer.avatarUrl}
+                alt={designer.name}
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -97,6 +103,26 @@ export function DesignerDetailView({
                 {designer.area} · {designer.salonName}
               </p>
             </div>
+          </div>
+
+          <div className="mt-3.5 rounded-xl bg-[#FAF6F0] p-3">
+            <p className="text-[11px] font-bold text-[#C85A32]">
+              이런 고민일 때 오세요
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#1C1B19]">
+              {designer.customerPitch}
+            </p>
+            <ul className="mt-2 space-y-1">
+              {designer.recommendFor.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start gap-1.5 text-[11px] text-[#63605A]"
+                >
+                  <Check className="mt-0.5 h-3 w-3 shrink-0 text-[#1D6F52]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <p className="mt-3 text-xs leading-relaxed text-[#63605A]">
@@ -141,9 +167,15 @@ export function DesignerDetailView({
         <FactReportCard report={designer.factReport} />
 
         <div>
-          <div className="grid grid-cols-2 rounded-xl bg-[#F3F1EC] p-1 text-xs font-semibold">
+          <div
+            role="tablist"
+            aria-label="디자이너 정보 탭"
+            className="grid grid-cols-2 rounded-xl bg-[#F3F1EC] p-1 text-xs font-semibold"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === "works"}
               onClick={() => setTab("works")}
               className={`rounded-lg py-1.5 transition-colors ${
                 tab === "works"
@@ -151,10 +183,12 @@ export function DesignerDetailView({
                   : "text-[#63605A]"
               }`}
             >
-              대표 작업물 ({works.length})
+              대표 스타일 ({works.length})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === "notices"}
               onClick={() => setTab("notices")}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition-colors ${
                 tab === "notices"
@@ -189,7 +223,7 @@ export function DesignerDetailView({
                           : "bg-white/90 text-[#63605A]"
                       }`}
                     >
-                      {work.isHandDryOnly ? "100% 핸드드라이" : "스타일링 포함"}
+                      {work.stylingLabel}
                     </span>
                   </div>
                   <div className="p-2.5">
@@ -242,11 +276,13 @@ export function DesignerDetailView({
         </div>
       </div>
 
-      <PreConsultSheet
-        designer={designer}
-        isOpen={consultOpen}
-        onClose={() => setConsultOpen(false)}
-      />
+      {consultOpen ? (
+        <PreConsultSheet
+          designer={designer}
+          isOpen={consultOpen}
+          onClose={() => setConsultOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

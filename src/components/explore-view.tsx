@@ -1,449 +1,435 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  Heart,
-  MapPin,
-  RotateCcw,
-  SlidersHorizontal,
+  BadgeCheck,
+  Bookmark,
+  ChevronRight,
+  MessageCircle,
+  PenLine,
   Sparkles,
-  Wind,
+  X,
 } from "lucide-react";
-import { MOKDONG_WORKS, getDesignerById } from "@/data/mokdong-seed";
+import {
+  getCustomerById,
+  getDesignerById,
+  getWorkById,
+} from "@/data/mokdong-seed";
 import { useHairStore } from "@/context/hair-store";
 import {
-  CURL_LABELS,
-  DAMAGE_LABELS,
-  DENSITY_LABELS,
-  MOKDONG_AREAS,
-  PROCEDURE_CATEGORIES,
-  THICKNESS_LABELS,
+  DEFAULT_HAIR_PROFILE,
   calculateHairMatch,
   formatHairShort,
-  formatHairSummary,
+  validateLoungeText,
 } from "@/lib/hair-matching";
-import { MatchBadge } from "@/components/hair-badge";
+import { HairProfileEditor } from "@/components/hair-profile-sheet";
 import { WorkVisual } from "@/components/work-visual";
-import type {
-  CurlType,
-  DamageType,
-  DensityType,
-  MokdongArea,
-  ProcedureCategory,
-  ThicknessType,
-} from "@/types/hair";
+import type { HairProfile, LoungeTopic, StoryMood } from "@/types/hair";
 
-type SortMode = "match" | "popular" | "recent";
+const MOOD_FILTERS: Array<StoryMood | "전체"> = [
+  "전체",
+  "변신 성공기",
+  "고민·투표",
+  "집손질 꿀팁",
+];
+
+const MOOD_BADGE_STYLES: Record<StoryMood, string> = {
+  "변신 성공기": "bg-[#EBF6F1]/95 text-[#1D6F52]",
+  "고민·투표": "bg-[#FDF0EB]/95 text-[#C85A32]",
+  "집손질 꿀팁": "bg-[#EEF0FA]/95 text-[#3949AB]",
+};
 
 export function ExploreView() {
-  const { hairProfile, savedWorkIds, toggleSaveWork, openProfileSheet } =
-    useHairStore();
+  const {
+    hairProfile,
+    allPosts,
+    empathyPostIds,
+    cheeredPostIds,
+    savedPostIds,
+    pollVotes,
+    toggleEmpathyPost,
+    toggleCheerPost,
+    toggleSavePost,
+    votePoll,
+    addLoungePost,
+    openProfileSheet,
+  } = useHairStore();
 
-  const [handDryOnly, setHandDryOnly] = useState(false);
-  const [selectedArea, setSelectedArea] = useState<MokdongArea | "전체">(
-    "전체",
-  );
-  const [selectedCategory, setSelectedCategory] = useState<
-    ProcedureCategory | "전체"
-  >("전체");
-  const [sortMode, setSortMode] = useState<SortMode>("match");
-  const [showManualFilter, setShowManualFilter] = useState(false);
-  const [manualCurl, setManualCurl] = useState<CurlType | "all">("all");
-  const [manualThickness, setManualThickness] = useState<ThicknessType | "all">(
-    "all",
-  );
-  const [manualDensity, setManualDensity] = useState<DensityType | "all">(
-    "all",
-  );
-  const [manualDamage, setManualDamage] = useState<DamageType | "all">("all");
+  const [selectedMood, setSelectedMood] = useState<StoryMood | "전체">("전체");
+  const [sameHairOnly, setSameHairOnly] = useState(false);
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
 
-  const activeManualCount = [
-    manualCurl !== "all",
-    manualThickness !== "all",
-    manualDensity !== "all",
-    manualDamage !== "all",
-  ].filter(Boolean).length;
+  const [draftMood, setDraftMood] = useState<StoryMood>("고민·투표");
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftBody, setDraftBody] = useState("");
+  const [draftHair, setDraftHair] = useState<HairProfile>(
+    hairProfile ?? DEFAULT_HAIR_PROFILE,
+  );
+  const [showHairPicker, setShowHairPicker] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const filteredWorks = useMemo(() => {
-    const base = MOKDONG_WORKS.filter((work) => {
-      if (handDryOnly && !work.isHandDryOnly) return false;
-      if (selectedArea !== "전체" && work.area !== selectedArea) return false;
-      if (selectedCategory !== "전체" && work.category !== selectedCategory)
+  const effectiveSameHairOnly = sameHairOnly && hairProfile !== null;
+
+  useEffect(() => {
+    if (!isComposerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsComposerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isComposerOpen]);
+
+  const featuredPollPost = useMemo(
+    () => allPosts.find((post) => post.poll !== undefined),
+    [allPosts],
+  );
+
+  const filteredPosts = useMemo(() => {
+    return allPosts.filter((post) => {
+      if (selectedMood !== "전체" && post.mood !== selectedMood) {
         return false;
-      if (manualCurl !== "all" && work.customerHair.curl !== manualCurl)
-        return false;
-      if (
-        manualThickness !== "all" &&
-        work.customerHair.thickness !== manualThickness
-      )
-        return false;
-      if (manualDensity !== "all" && work.customerHair.density !== manualDensity)
-        return false;
-      if (manualDamage !== "all" && work.customerHair.damage !== manualDamage)
-        return false;
+      }
+      if (effectiveSameHairOnly && hairProfile) {
+        return calculateHairMatch(hairProfile, post.hairProfile).matchedAxes >= 2;
+      }
       return true;
     });
+  }, [allPosts, effectiveSameHairOnly, hairProfile, selectedMood]);
 
-    return [...base].sort((a, b) => {
-      if (sortMode === "match" && hairProfile) {
-        const diff =
-          calculateHairMatch(hairProfile, b.customerHair).similarityPct -
-          calculateHairMatch(hairProfile, a.customerHair).similarityPct;
-        if (diff !== 0) return diff;
-      }
-      if (sortMode === "popular") {
-        return b.savedCount - a.savedCount;
-      }
-      if (sortMode === "recent") {
-        return a.createdDaysAgo - b.createdDaysAgo;
-      }
-      return b.savedCount - a.savedCount;
-    });
-  }, [
-    handDryOnly,
-    hairProfile,
-    manualCurl,
-    manualDamage,
-    manualDensity,
-    manualThickness,
-    selectedArea,
-    selectedCategory,
-    sortMode,
-  ]);
-
-  const resetFilters = () => {
-    setHandDryOnly(false);
-    setSelectedArea("전체");
-    setSelectedCategory("전체");
-    setManualCurl("all");
-    setManualThickness("all");
-    setManualDensity("all");
-    setManualDamage("all");
+  const handleOpenComposer = () => {
+    setDraftMood("고민·투표");
+    setDraftHair(hairProfile ?? DEFAULT_HAIR_PROFILE);
+    setShowHairPicker(false);
+    setFormError(null);
+    setIsComposerOpen(true);
   };
+
+  const handleCreatePost = (e: React.FormEvent) => {
+    e.preventDefault();
+    const titleCheck = validateLoungeText(draftTitle);
+    if (!titleCheck.ok) {
+      setFormError(titleCheck.reason);
+      return;
+    }
+    const bodyCheck = validateLoungeText(draftBody);
+    if (!bodyCheck.ok) {
+      setFormError(bodyCheck.reason);
+      return;
+    }
+
+    const topicMap: Record<StoryMood, LoungeTopic> = {
+      "변신 성공기": "변신·후기",
+      "고민·투표": "머리 고민",
+      "집손질 꿀팁": "홈케어·드라이",
+    };
+
+    addLoungePost({
+      mood: draftMood,
+      topic: topicMap[draftMood],
+      title: draftTitle,
+      body: draftBody,
+      hairProfile: draftHair,
+    });
+
+    setDraftTitle("");
+    setDraftBody("");
+    setShowHairPicker(false);
+    setFormError(null);
+    setIsComposerOpen(false);
+  };
+
+  const featuredVote = featuredPollPost
+    ? pollVotes[featuredPollPost.id]
+    : undefined;
+  const featuredPoll = featuredPollPost?.poll;
+  const pollTotalA =
+    (featuredPoll?.votesA ?? 0) + (featuredVote === "A" ? 1 : 0);
+  const pollTotalB =
+    (featuredPoll?.votesB ?? 0) + (featuredVote === "B" ? 1 : 0);
+  const pollTotal = pollTotalA + pollTotalB;
+  const pollPctA =
+    pollTotal > 0 ? Math.round((pollTotalA / pollTotal) * 100) : 50;
+  const pollPctB = 100 - pollPctA;
 
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-base font-bold tracking-tight text-[#1C1B19]">
-              비포유컷
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#ECE9E2] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#63605A]">
-              <MapPin className="h-3 w-3 text-[#C85A32]" />
-              목동 주변
-            </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold tracking-tight text-[#1C1B19]">
+                비포유컷
+              </h1>
+              <span className="rounded-full bg-[#FDF0EB] px-2 py-0.5 text-[10px] font-semibold text-[#C85A32]">
+                목동 이웃 피드
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-[#63605A]">
+              남들 머리 사연 구경하다가 내 모질 취향 찾는 곳
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openProfileSheet}
-            className="inline-flex items-center gap-1 rounded-full border border-[#ECE9E2] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1B19] transition-colors hover:border-[#C85A32]"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#C85A32]" />
-            {hairProfile ? "내 모질 수정" : "내 모질 10초 설정"}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={openProfileSheet}
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                hairProfile
+                  ? "border-[#C85A32]/40 bg-[#FDF0EB] text-[#C85A32]"
+                  : "border-[#ECE9E2] bg-white text-[#1C1B19]"
+              }`}
+            >
+              <Sparkles className="h-3 w-3 shrink-0 text-[#C85A32]" />
+              {hairProfile ? "내 모질 ✓" : "내 모질"}
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenComposer}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#1C1B19] px-3 py-1.5 text-[11px] font-semibold text-white"
+            >
+              <PenLine className="h-3 w-3" />
+              사연 쓰기
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="space-y-4 px-4 pt-4">
-        {hairProfile ? (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#C85A32]/25 bg-[#FDF0EB] px-3.5 py-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-[#C85A32]">
-                내 모질 기준 맞춤 탐색 중
-              </p>
-              <p className="mt-0.5 truncate text-xs font-medium text-[#1C1B19]">
-                {formatHairSummary(hairProfile)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openProfileSheet}
-              className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#C85A32] shadow-xs"
-            >
-              변경
-            </button>
-          </div>
-        ) : (
-          <section className="rounded-2xl border border-[#ECE9E2] bg-white p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold text-[#C85A32]">
-                  Before You Cut · 실패 확률 낮추기
-                </p>
-                <h1 className="mt-1 text-base font-bold leading-snug text-[#1C1B19]">
-                  고데기 연출이 아닌, 내 모질의 실제 결과를 먼저 보세요
-                </h1>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#63605A]">
-                  곱슬·굵기·숱·손상도 4가지를 고르면 목동 주변 디자이너의{" "}
-                  <strong className="font-semibold text-[#1C1B19]">
-                    유사 모질 작업물
-                  </strong>
-                  만 골라 보여드립니다.
-                </p>
+      <div className="space-y-4 px-4 pt-3.5 pb-4">
+        {featuredPollPost && featuredPoll ? (
+          <section className="overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white shadow-2xs">
+            <div className="flex items-center gap-3 border-b border-[#ECE9E2] bg-[#FAF6F0] px-4 py-3">
+              <div className="h-12 w-14 shrink-0 overflow-hidden rounded-xl border border-[#ECE9E2]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={featuredPollPost.illustrationUrl}
+                  alt={featuredPollPost.title}
+                  className="h-full w-full object-cover"
+                />
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={openProfileSheet}
-              className="mt-3 w-full rounded-xl bg-[#1C1B19] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#33312D]"
-            >
-              10초 만에 내 모질 프로필 설정하기
-            </button>
-          </section>
-        )}
-
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setHandDryOnly((prev) => !prev)}
-              aria-pressed={handDryOnly}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                handDryOnly
-                  ? "border-[#1D6F52] bg-[#EBF6F1] text-[#1D6F52]"
-                  : "border-[#ECE9E2] bg-white text-[#63605A] hover:text-[#1C1B19]"
-              }`}
-            >
-              <Wind className="h-3.5 w-3.5" />
-              100% 핸드드라이만 (고데기 X)
-              {handDryOnly ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowManualFilter((prev) => !prev)}
-              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                showManualFilter || activeManualCount > 0
-                  ? "border-[#C85A32] bg-[#FDF0EB] text-[#C85A32]"
-                  : "border-[#ECE9E2] bg-white text-[#63605A]"
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              모질 직접 필터
-              {activeManualCount > 0 ? ` (${activeManualCount})` : ""}
-            </button>
-          </div>
-
-          {showManualFilter ? (
-            <div className="space-y-2 rounded-2xl border border-[#ECE9E2] bg-white p-3 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#1C1B19]">
-                  모질 조건 좁히기
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#C85A32]">
+                  오늘의 거울 앞 투표 · 참여 {pollTotal}명
                 </span>
-                {activeManualCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualCurl("all");
-                      setManualThickness("all");
-                      setManualDensity("all");
-                      setManualDamage("all");
-                    }}
-                    className="text-[11px] font-medium text-[#C85A32]"
-                  >
-                    모질 필터 비우기
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  aria-label="곱슬 정도 필터"
-                  value={manualCurl}
-                  onChange={(e) =>
-                    setManualCurl(e.target.value as CurlType | "all")
-                  }
-                  className="rounded-lg border border-[#ECE9E2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#1C1B19]"
-                >
-                  <option value="all">곱슬: 전체</option>
-                  {(Object.keys(CURL_LABELS) as CurlType[]).map((key) => (
-                    <option key={key} value={key}>
-                      곱슬: {CURL_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="모발 굵기 필터"
-                  value={manualThickness}
-                  onChange={(e) =>
-                    setManualThickness(e.target.value as ThicknessType | "all")
-                  }
-                  className="rounded-lg border border-[#ECE9E2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#1C1B19]"
-                >
-                  <option value="all">굵기: 전체</option>
-                  {(Object.keys(THICKNESS_LABELS) as ThicknessType[]).map(
-                    (key) => (
-                      <option key={key} value={key}>
-                        굵기: {THICKNESS_LABELS[key]}
-                      </option>
-                    ),
-                  )}
-                </select>
-
-                <select
-                  aria-label="머리숱 필터"
-                  value={manualDensity}
-                  onChange={(e) =>
-                    setManualDensity(e.target.value as DensityType | "all")
-                  }
-                  className="rounded-lg border border-[#ECE9E2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#1C1B19]"
-                >
-                  <option value="all">머리숱: 전체</option>
-                  {(Object.keys(DENSITY_LABELS) as DensityType[]).map((key) => (
-                    <option key={key} value={key}>
-                      {DENSITY_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="손상 이력 필터"
-                  value={manualDamage}
-                  onChange={(e) =>
-                    setManualDamage(e.target.value as DamageType | "all")
-                  }
-                  className="rounded-lg border border-[#ECE9E2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#1C1B19]"
-                >
-                  <option value="all">손상도: 전체</option>
-                  {(Object.keys(DAMAGE_LABELS) as DamageType[]).map((key) => (
-                    <option key={key} value={key}>
-                      {DAMAGE_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
+                <h2 className="mt-0.5 text-sm font-bold leading-snug text-[#1C1B19]">
+                  {featuredPoll.question}
+                </h2>
               </div>
             </div>
-          ) : null}
 
+            <div className="space-y-2 p-3.5">
+              {(["A", "B"] as const).map((choice) => {
+                const label =
+                  choice === "A" ? featuredPoll.optionA : featuredPoll.optionB;
+                const pct = choice === "A" ? pollPctA : pollPctB;
+                const isSelected = featuredVote === choice;
+
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => votePoll(featuredPollPost.id, choice)}
+                    className={`relative w-full overflow-hidden rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                      isSelected
+                        ? "border-[#C85A32] bg-[#FDF0EB]/60"
+                        : "border-[#ECE9E2] bg-[#FAF9F6] hover:border-[#D5CFC4]"
+                    }`}
+                  >
+                    {featuredVote ? (
+                      <span
+                        className={`absolute inset-y-0 left-0 transition-all duration-300 ${
+                          isSelected ? "bg-[#C85A32]/18" : "bg-[#ECE9E2]/60"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <div className="relative flex items-center justify-between gap-2 text-xs">
+                      <span
+                        className={
+                          isSelected
+                            ? "font-bold text-[#C85A32]"
+                            : "font-medium text-[#1C1B19]"
+                        }
+                      >
+                        {label}
+                      </span>
+                      {featuredVote ? (
+                        <span className="shrink-0 font-bold text-[#1C1B19] tabular-nums">
+                          {pct}%
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[11px] font-semibold text-[#969188]">
+                          투표
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+
+              <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                <span className="truncate font-medium text-[#63605A]">
+                  {featuredVote
+                    ? featuredPoll.hairInsight
+                    : "눌러서 이웃들 선택 결과 바로 보기"}
+                </span>
+                <Link
+                  href={`/lounge/${featuredPollPost.id}`}
+                  className="shrink-0 font-semibold text-[#C85A32]"
+                >
+                  사연·댓글 {featuredPollPost.comments.length} →
+                </Link>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-2">
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-            {(["전체", ...MOKDONG_AREAS] as const).map((area) => {
-              const active = selectedArea === area;
+            {MOOD_FILTERS.map((mood) => {
+              const active = selectedMood === mood;
               return (
                 <button
-                  key={area}
+                  key={mood}
                   type="button"
-                  onClick={() => setSelectedArea(area)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  aria-pressed={active}
+                  onClick={() => setSelectedMood(mood)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? "bg-[#1C1B19] text-white"
                       : "border border-[#ECE9E2] bg-white text-[#63605A]"
                   }`}
                 >
-                  {area}
+                  {mood}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
-              {(["전체", ...PROCEDURE_CATEGORIES] as const).map((cat) => {
-                const active = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      active
-                        ? "bg-[#F3F1EC] text-[#1C1B19] ring-1 ring-[#1C1B19]/20"
-                        : "text-[#969188] hover:text-[#63605A]"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-
-            <select
-              aria-label="작업물 정렬"
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="shrink-0 rounded-lg border border-[#ECE9E2] bg-white px-2 py-1 text-[11px] font-medium text-[#63605A]"
-            >
-              <option value="match">
-                {hairProfile ? "내 모질 유사순" : "추천순"}
-              </option>
-              <option value="popular">스크랩순</option>
-              <option value="recent">최신순</option>
-            </select>
-          </div>
+          <button
+            type="button"
+            aria-pressed={effectiveSameHairOnly}
+            onClick={() => {
+              if (!hairProfile) {
+                openProfileSheet();
+                return;
+              }
+              setSameHairOnly((prev) => !prev);
+            }}
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+              effectiveSameHairOnly
+                ? "border-[#C85A32] bg-[#FDF0EB] text-[#C85A32]"
+                : "border-[#ECE9E2] bg-white text-[#63605A]"
+            }`}
+          >
+            내 모질만
+          </button>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-[#63605A]">
-          <span className="tabular-nums">
-            목동 주변 작업물{" "}
-            <strong className="font-semibold text-[#1C1B19]">
-              {filteredWorks.length}개
-            </strong>
-          </span>
-          <span className="text-[11px] text-[#969188]">
-            고데기 사용 여부 100% 표기
-          </span>
-        </div>
-
-        {filteredWorks.length === 0 ? (
+        {filteredPosts.length === 0 ? (
           <div className="rounded-2xl border border-[#ECE9E2] bg-white px-5 py-10 text-center">
             <p className="text-sm font-semibold text-[#1C1B19]">
-              조건에 딱 맞는 작업물이 아직 없습니다
+              내 모질과 딱 겹치는 사연이 아직 없어요
             </p>
             <p className="mt-1 text-xs text-[#63605A]">
-              상권이나 모질 필터를 조금 넓히면 목동 주변 시술 사례를 확인할 수
-              있어요.
+              전체 목동 이웃들의 머리 사연도 가볍게 둘러보세요!
             </p>
             <button
               type="button"
-              onClick={resetFilters}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#1C1B19] px-4 py-2 text-xs font-semibold text-white"
+              onClick={() => {
+                setSelectedMood("전체");
+                setSameHairOnly(false);
+              }}
+              className="mt-4 rounded-xl bg-[#1C1B19] px-4 py-2 text-xs font-semibold text-white"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              필터 초기화
+              전체 사연 보기
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 pb-4">
-            {filteredWorks.map((work) => {
-              const designer = getDesignerById(work.designerId);
-              const isSaved = savedWorkIds.includes(work.id);
+          <div className="space-y-4">
+            {filteredPosts.map((post) => {
+              const customer = post.customerId
+                ? getCustomerById(post.customerId)
+                : undefined;
+              const linkedWork = post.linkedWorkId
+                ? getWorkById(post.linkedWorkId)
+                : undefined;
+              const linkedDesigner = linkedWork
+                ? getDesignerById(linkedWork.designerId)
+                : undefined;
+              const match = calculateHairMatch(hairProfile, post.hairProfile);
+              const isMatched = hairProfile !== null && match.matchedAxes >= 3;
+              const topComment = post.comments[0];
+              const topDesigner = topComment?.designerId
+                ? getDesignerById(topComment.designerId)
+                : undefined;
+
+              const hasEmpathy = empathyPostIds.includes(post.id);
+              const hasCheer = cheeredPostIds.includes(post.id);
+              const isSaved = savedPostIds.includes(post.id);
 
               return (
                 <article
-                  key={work.id}
-                  className="group overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white transition-shadow hover:shadow-sm"
+                  key={post.id}
+                  className="overflow-hidden rounded-2xl border border-[#ECE9E2] bg-white shadow-2xs"
                 >
-                  <div className="relative">
-                    <Link href={`/works/${work.id}`} className="block">
+                  <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                        style={{
+                          backgroundColor: customer?.avatarBg ?? "#63605A",
+                        }}
+                      >
+                        {(customer?.name ?? post.authorAlias).slice(0, 1)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-bold text-[#1C1B19]">
+                            {post.authorAlias}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-[#969188]">
+                            · {post.createdLabel}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-[#63605A]">
+                          {formatHairShort(post.hairProfile)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isMatched ? (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-[#FDF0EB] px-2 py-0.5 text-[10px] font-semibold text-[#C85A32]">
+                        나랑 모질 똑같아요!
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="relative mx-4 overflow-hidden rounded-2xl border border-[#ECE9E2]">
+                    <Link href={`/lounge/${post.id}`} className="block">
                       <WorkVisual
-                        preset={work.visualPreset}
-                        imageUrl={work.imageUrl}
-                        alt={work.title}
-                        variant="card"
+                        imageUrl={post.illustrationUrl}
+                        alt={post.title}
+                        variant="story"
                       />
                     </Link>
-
                     <span
-                      className={`pointer-events-none absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs ${
-                        work.isHandDryOnly
-                          ? "bg-[#EBF6F1]/95 text-[#1D6F52]"
-                          : "bg-white/90 text-[#63605A]"
-                      }`}
+                      className={`pointer-events-none absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-xs ${MOOD_BADGE_STYLES[post.mood]}`}
                     >
-                      {work.isHandDryOnly ? "100% 핸드드라이" : "스타일링 포함"}
+                      {post.mood}
                     </span>
-
                     <button
                       type="button"
-                      onClick={() => toggleSaveWork(work.id)}
-                      aria-label={isSaved ? "스크랩 해제" : "작업물 스크랩"}
-                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#63605A] shadow-xs transition-colors hover:text-[#C85A32]"
+                      onClick={() => toggleSavePost(post.id)}
+                      aria-pressed={isSaved}
+                      aria-label={isSaved ? "사연 저장 해제" : "사연 저장"}
+                      className="absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#63605A] shadow-xs"
                     >
-                      <Heart
+                      <Bookmark
                         className={`h-3.5 w-3.5 ${
                           isSaved ? "fill-[#C85A32] text-[#C85A32]" : ""
                         }`}
@@ -451,43 +437,253 @@ export function ExploreView() {
                     </button>
                   </div>
 
-                  <Link href={`/works/${work.id}`} className="block p-3">
-                    <div className="mb-1.5 min-h-[20px]">
-                      {hairProfile ? (
-                        <MatchBadge
-                          userProfile={hairProfile}
-                          targetProfile={work.customerHair}
-                        />
-                      ) : (
-                        <span className="inline-flex items-center rounded-full bg-[#F3F1EC] px-2 py-0.5 text-[10px] font-medium text-[#63605A]">
-                          {work.category}
-                        </span>
-                      )}
+                  <div className="space-y-2.5 px-4 pt-3 pb-3.5">
+                    <Link href={`/lounge/${post.id}`} className="block">
+                      <h2 className="text-[15px] font-bold leading-snug text-[#1C1B19]">
+                        {post.title}
+                      </h2>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#63605A]">
+                        {post.body}
+                      </p>
+                    </Link>
+
+                    {linkedWork && linkedDesigner ? (
+                      <Link
+                        href={`/works/${linkedWork.id}`}
+                        className="flex items-center justify-between gap-2.5 rounded-xl border border-[#ECE9E2] bg-[#FAF6F0] p-2.5 transition-colors hover:border-[#C85A32]/40"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#ECE9E2]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={linkedWork.imageUrl}
+                              alt={linkedWork.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[11px] font-bold text-[#1C1B19]">
+                              이 사연 속 스타일 · {linkedWork.title}
+                            </p>
+                            <p className="truncate text-[10px] text-[#63605A]">
+                              {linkedWork.stylingLabel} · {linkedDesigner.name}{" "}
+                              ({linkedDesigner.area})
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#969188]" />
+                      </Link>
+                    ) : null}
+
+                    {topComment ? (
+                      <Link
+                        href={`/lounge/${post.id}`}
+                        className="block rounded-xl bg-[#F3F1EC]/70 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-1">
+                          {topComment.authorType === "designer" ? (
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-[#3949AB]">
+                              <BadgeCheck className="h-3 w-3" />
+                              {topDesigner?.name ?? topComment.authorName}{" "}
+                              디자이너
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-[#1C1B19]">
+                              {topComment.authorName}
+                            </span>
+                          )}
+                          <span className="text-[#969188]">·</span>
+                          <span className="line-clamp-1 flex-1 text-[#63605A]">
+                            {topComment.body}
+                          </span>
+                        </div>
+                      </Link>
+                    ) : null}
+
+                    <div className="flex items-center justify-between border-t border-[#ECE9E2] pt-2.5 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={hasEmpathy}
+                          onClick={() => toggleEmpathyPost(post.id)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                            hasEmpathy
+                              ? "bg-[#FDF0EB] text-[#C85A32]"
+                              : "bg-[#FAF9F6] text-[#63605A]"
+                          }`}
+                        >
+                          <span>😭</span>
+                          공감돼요 {post.empathyCount + (hasEmpathy ? 1 : 0)}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={hasCheer}
+                          onClick={() => toggleCheerPost(post.id)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                            hasCheer
+                              ? "bg-[#EBF6F1] text-[#1D6F52]"
+                              : "bg-[#FAF9F6] text-[#63605A]"
+                          }`}
+                        >
+                          <span>✨</span>
+                          머리 예뻐요{" "}
+                          {post.styleLikeCount + (hasCheer ? 1 : 0)}
+                        </button>
+                      </div>
+
+                      <Link
+                        href={`/lounge/${post.id}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#63605A] tabular-nums"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        댓글 {post.comments.length}
+                      </Link>
                     </div>
-
-                    <h2 className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#1C1B19]">
-                      {work.title}
-                    </h2>
-
-                    <p className="mt-1 truncate text-[11px] font-medium text-[#63605A]">
-                      {formatHairShort(work.customerHair)}
-                    </p>
-
-                    <div className="mt-2.5 flex items-center justify-between border-t border-[#ECE9E2] pt-2 text-[11px] text-[#969188]">
-                      <span className="truncate font-medium text-[#1C1B19]">
-                        {designer?.name ?? "디자이너"} · {work.area}
-                      </span>
-                      <span className="shrink-0 tabular-nums">
-                        저장 {work.savedCount + (isSaved ? 1 : 0)}
-                      </span>
-                    </div>
-                  </Link>
+                  </div>
                 </article>
               );
             })}
           </div>
         )}
       </div>
+
+      {isComposerOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center"
+          onClick={() => setIsComposerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-story-title"
+        >
+          <div
+            className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl bg-[#FAF9F6] p-5 shadow-xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2
+                id="new-story-title"
+                className="text-base font-bold text-[#1C1B19]"
+              >
+                목동 이웃들에게 내 머리 사연 들려주기
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsComposerOpen(false)}
+                className="rounded-full p-1 text-[#63605A]"
+                aria-label="닫기"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePost} className="mt-4 space-y-3.5">
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#1C1B19]">
+                  어떤 이야기인가요?
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["고민·투표", "변신 성공기", "집손질 꿀팁"] as const).map(
+                    (mood) => (
+                      <button
+                        key={mood}
+                        type="button"
+                        aria-pressed={draftMood === mood}
+                        onClick={() => setDraftMood(mood)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          draftMood === mood
+                            ? "bg-[#1C1B19] text-white"
+                            : "border border-[#ECE9E2] bg-white text-[#63605A]"
+                        }`}
+                      >
+                        {mood}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#ECE9E2] bg-white p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#1C1B19]">
+                    내 모질 배지 (익명)
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={showHairPicker}
+                    onClick={() => setShowHairPicker((prev) => !prev)}
+                    className="text-xs font-medium text-[#C85A32]"
+                  >
+                    {showHairPicker ? "접기" : "모질 바꾸기"}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-[#C85A32]">
+                  {formatHairShort(draftHair)}
+                </p>
+                {showHairPicker ? (
+                  <div className="mt-3 border-t border-[#ECE9E2] pt-3">
+                    <HairProfileEditor
+                      value={draftHair}
+                      onChange={setDraftHair}
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="story-title-input"
+                  className="mb-1 block text-xs font-semibold text-[#1C1B19]"
+                >
+                  제목
+                </label>
+                <input
+                  id="story-title-input"
+                  type="text"
+                  value={draftTitle}
+                  aria-invalid={formError !== null}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  placeholder="예: 비 오는 날마다 앞머리 갈라지는데 저만 이런가요?"
+                  className="w-full rounded-xl border border-[#ECE9E2] bg-white px-3 py-2.5 text-xs text-[#1C1B19] placeholder:text-[#969188] focus:border-[#1C1B19] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="story-body-input"
+                  className="mb-1 block text-xs font-semibold text-[#1C1B19]"
+                >
+                  이야기
+                </label>
+                <textarea
+                  id="story-body-input"
+                  rows={4}
+                  value={draftBody}
+                  aria-invalid={formError !== null}
+                  onChange={(e) => setDraftBody(e.target.value)}
+                  placeholder="요즘 머리 때문에 겪은 에피소드나 궁금한 점을 편하게 적어보세요."
+                  className="w-full rounded-xl border border-[#ECE9E2] bg-white px-3 py-2.5 text-xs text-[#1C1B19] placeholder:text-[#969188] focus:border-[#1C1B19] focus:outline-none"
+                />
+              </div>
+
+              {formError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-[#FDF0EB] px-3 py-2 text-xs font-medium text-[#C85A32]"
+                >
+                  {formError}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-[#1C1B19] py-3 text-sm font-semibold text-white"
+              >
+                이웃들에게 공유하기
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -71,6 +71,7 @@ function AxisGroup<T extends string>({
             <button
               key={opt.value}
               type="button"
+              aria-pressed={active}
               onClick={() => onSelect(opt.value)}
               className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
                 active
@@ -100,7 +101,6 @@ function AxisGroup<T extends string>({
 export function HairProfileSheet() {
   const {
     hairProfile,
-    isProfileSheetOpen,
     closeProfileSheet,
     setHairProfile,
     clearHairProfile,
@@ -111,13 +111,14 @@ export function HairProfileSheet() {
   );
 
   useEffect(() => {
-    if (isProfileSheetOpen) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDraft(hairProfile ?? DEFAULT_HAIR_PROFILE);
-    }
-  }, [hairProfile, isProfileSheetOpen]);
-
-  if (!isProfileSheetOpen) return null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeProfileSheet();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeProfileSheet]);
 
   return (
     <div
@@ -143,7 +144,7 @@ export function HairProfileSheet() {
               내 모질 프로필 선택
             </h2>
             <p className="mt-1 text-xs text-[#63605A]">
-              저장하면 나와 같은 모질의 핸드드라이 작업물과 라운지 글을 우선
+              저장하면 나와 같은 모질의 사연과 핸드드라이 스타일을 우선
               보여드려요.
             </p>
           </div>

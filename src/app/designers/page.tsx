@@ -1,5 +1,5 @@
-import { DesignersView } from "@/components/designers-view";
+import { CutView } from "@/components/cut-view";
 
 export default function DesignersPage() {
-  return <DesignersView />;
+  return <CutView initialTab="designers" />;
 }

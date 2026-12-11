@@ -41,9 +41,9 @@ export function FactReportCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Lock className="h-4 w-4 text-[#969188]" />
-            <h3 className="text-sm font-semibold text-[#1C1B19]">
+            <h2 className="text-sm font-semibold text-[#1C1B19]">
               별점 없는 팩트 % 리포트
-            </h3>
+            </h2>
           </div>
           <span className="rounded-full bg-[#F3F1EC] px-2.5 py-0.5 text-[11px] font-medium text-[#63605A] tabular-nums">
             집계 중 ({report.sampleCount}/{MIN_FACT_SAMPLE_COUNT}건)
@@ -117,9 +117,9 @@ export function FactReportCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="h-4 w-4 text-[#1D6F52]" />
-          <h3 className="text-sm font-semibold text-[#1C1B19]">
+          <h2 className="text-sm font-semibold text-[#1C1B19]">
             별점 없는 팩트 % 리포트
-          </h3>
+          </h2>
         </div>
         <span className="rounded-full bg-[#EBF6F1] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D6F52] tabular-nums">
           누적 {report.sampleCount}건
