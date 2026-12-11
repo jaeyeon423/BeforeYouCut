@@ -2,23 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircleHeart, Scissors, UserRound } from "lucide-react";
+import {
+  MessageCircleHeart,
+  MessagesSquare,
+  Scissors,
+  UserRound,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useHairStore } from "@/context/hair-store";
 import { HairProfileSheet } from "@/components/hair-profile-sheet";
 
 const NAV_ITEMS = [
-  { href: "/", label: "일상 피드", icon: MessageCircleHeart },
-  { href: "/cut", label: "머리 자를 때", icon: Scissors },
-  { href: "/my-hair", label: "내 모질함", icon: UserRound },
+  { href: "/", label: "피드", icon: MessageCircleHeart },
+  { href: "/cut", label: "탐색", icon: Scissors },
+  { href: "/messages", label: "메시지", icon: MessagesSquare },
+  { href: "/my", label: "마이", icon: UserRound },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const {
-    hairProfile,
     savedWorkIds,
     savedPostIds,
+    followedDesignerIds,
     inquiries,
     isProfileSheetOpen,
   } = useHairStore();
@@ -34,11 +40,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         pathname.startsWith("/designers")
       );
     }
-    return pathname === href || pathname.startsWith(`${href}/`);
+    if (href === "/messages") {
+      return pathname === "/messages" || pathname.startsWith("/messages/");
+    }
+    return (
+      pathname === "/my" ||
+      pathname.startsWith("/my/") ||
+      pathname.startsWith("/my-hair")
+    );
   };
 
-  const myBadgeCount =
-    savedWorkIds.length + savedPostIds.length + inquiries.length;
+  const myBadgeCount = savedWorkIds.length + savedPostIds.length + inquiries.length;
+  const hasMessageActivity = followedDesignerIds.length > 0 || inquiries.length > 0;
 
   return (
     <div className="min-h-dvh bg-[#F3F1EC] text-[#1C1B19]">
@@ -49,11 +62,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="주요 메뉴"
           className="fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 border-t border-[#ECE9E2] bg-[#FAF9F6]/95 backdrop-blur-md"
         >
-          <div className="grid grid-cols-3">
+          <div className="grid grid-cols-4">
             {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
               const active = isNavActive(href);
               const showMyDot =
-                href === "/my-hair" && (hairProfile !== null || myBadgeCount > 0);
+                (href === "/my" && myBadgeCount > 0) ||
+                (href === "/messages" && hasMessageActivity);
 
               return (
                 <Link

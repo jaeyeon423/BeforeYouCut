@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import {
   BadgeCheck,
   Bell,
-  Bookmark,
   CheckCircle2,
   Heart,
   MapPin,
+  MessageSquare,
   RotateCcw,
   Sparkles,
+  Star,
   Wind,
 } from "lucide-react";
 import {
@@ -89,9 +90,9 @@ export function CutView({
       <header className="sticky top-0 z-30 border-b border-[#ECE9E2] bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-base font-bold text-[#1C1B19]">머리 자를 때</h1>
+            <h1 className="text-base font-bold text-[#1C1B19]">탐색</h1>
             <p className="text-[11px] text-[#63605A]">
-              내 모질 실패 없는 목동 스타일 {MOKDONG_WORKS.length}선 &amp;
+              내 모질에 맞는 목동 스타일 {MOKDONG_WORKS.length}선 &amp;
               디자이너 {MOKDONG_DESIGNERS.length}인
             </p>
           </div>
@@ -111,7 +112,7 @@ export function CutView({
 
         <div
           role="tablist"
-          aria-label="머리 자를 때 메뉴"
+          aria-label="탐색 메뉴"
           className="mt-3 grid grid-cols-2 rounded-xl bg-[#F3F1EC] p-1 text-xs font-semibold"
         >
           <button
@@ -350,8 +351,8 @@ export function CutView({
                       aria-pressed={followed}
                       aria-label={
                         followed
-                          ? `${designer.name} 디자이너 관심 저장 해제`
-                          : `${designer.name} 디자이너 관심 저장`
+                          ? `${designer.name} 디자이너 단골 해제`
+                          : `${designer.name} 디자이너 단골 등록`
                       }
                       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                         followed
@@ -359,10 +360,10 @@ export function CutView({
                           : "border-[#ECE9E2] bg-white text-[#63605A]"
                       }`}
                     >
-                      <Bookmark
+                      <Star
                         className={`h-3 w-3 ${followed ? "fill-[#C85A32]" : ""}`}
                       />
-                      {followed ? "관심 저장됨" : "관심 저장"}
+                      {followed ? "내 단골" : "단골 등록"}
                     </button>
                   </div>
 
@@ -392,7 +393,7 @@ export function CutView({
 
                   {latestNotice ? (
                     <Link
-                      href={`/designers/${designer.id}`}
+                      href={`/messages?designer=${designer.id}`}
                       className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FDF5E7]/80 px-3 py-2 text-xs"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
@@ -405,10 +406,26 @@ export function CutView({
                         </span>
                       </div>
                       <span className="shrink-0 text-[11px] font-semibold text-[#C85A32]">
-                        보기 →
+                        문의 →
                       </span>
                     </Link>
                   ) : null}
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Link
+                      href={`/messages?designer=${designer.id}`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1B19] py-2.5 text-xs font-semibold text-white"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      1:1 메시지
+                    </Link>
+                    <Link
+                      href={`/designers/${designer.id}`}
+                      className="inline-flex items-center justify-center rounded-xl border border-[#ECE9E2] bg-[#FAF9F6] py-2.5 text-xs font-semibold text-[#1C1B19]"
+                    >
+                      프로필 · 팩트%
+                    </Link>
+                  </div>
                 </article>
               );
             })}

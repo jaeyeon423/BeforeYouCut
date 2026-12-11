@@ -9,11 +9,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { MOKDONG_LOUNGE_POSTS } from "@/data/mokdong-seed";
+import {
+  CURRENT_CUSTOMER_ID,
+  INITIAL_DIRECT_MESSAGES,
+  MOKDONG_LOUNGE_POSTS,
+  getCurrentCustomer,
+} from "@/data/mokdong-seed";
+import { formatHairSummary } from "@/lib/hair-matching";
 import type {
   CurlType,
   DamageType,
   DensityType,
+  DirectMessage,
   HairProfile,
   LoungeComment,
   LoungePost,
@@ -24,7 +31,7 @@ import type {
   ThicknessType,
 } from "@/types/hair";
 
-const STORAGE_KEY = "byc_v2_customer_state";
+const STORAGE_KEY = "byc_v2_1_customer_state";
 
 interface PersistedState {
   hairProfile: HairProfile | null;
@@ -37,24 +44,29 @@ interface PersistedState {
   userPosts: LoungePost[];
   userCommentsByPost: Record<string, LoungeComment[]>;
   inquiries: PreConsultInquiry[];
+  customMessagesByDesigner: Record<string, DirectMessage[]>;
 }
 
+const DEFAULT_LOGGED_IN_CUSTOMER = getCurrentCustomer();
+
 const INITIAL_PERSISTED_STATE: PersistedState = {
-  hairProfile: null,
+  hairProfile: DEFAULT_LOGGED_IN_CUSTOMER.hairProfile,
   savedWorkIds: [],
   savedPostIds: [],
-  followedDesignerIds: [],
+  followedDesignerIds: ["designer-seoyoon"],
   empathyPostIds: [],
   cheeredPostIds: [],
   pollVotes: {},
   userPosts: [],
   userCommentsByPost: {},
   inquiries: [],
+  customMessagesByDesigner: {},
 };
 
 interface HairStoreContextValue extends PersistedState {
   hydrated: boolean;
   allPosts: LoungePost[];
+  messagesByDesigner: Record<string, DirectMessage[]>;
   isProfileSheetOpen: boolean;
   openProfileSheet: () => void;
   closeProfileSheet: () => void;
@@ -79,6 +91,10 @@ interface HairStoreContextValue extends PersistedState {
     body: string;
     hairProfile: HairProfile | null;
   }) => LoungeComment;
+  sendDirectMessage: (input: {
+    designerId: string;
+    body: string;
+  }) => DirectMessage;
   submitInquiry: (input: {
     designerId: string;
     designerName: string;
@@ -299,6 +315,75 @@ function parseInquiries(value: unknown): PreConsultInquiry[] {
   return result;
 }
 
+function parseDirectMessage(value: unknown): DirectMessage | null {
+  if (!isPlainRecord(value)) return null;
+  if (
+    typeof value.id !== "string" ||
+    typeof value.designerId !== "string" ||
+    (value.sender !== "customer" &&
+      value.sender !== "designer" &&
+      value.sender !== "system") ||
+    typeof value.body !== "string" ||
+    typeof value.createdLabel !== "string"
+  ) {
+    return null;
+  }
+
+  const kind =
+    value.kind === "text" ||
+    value.kind === "visit_note" ||
+    value.kind === "consult_card"
+      ? value.kind
+      : "text";
+
+  let consultSummary: DirectMessage["consultSummary"];
+  if (isPlainRecord(value.consultSummary)) {
+    const cs = value.consultSummary;
+    const cat: ProcedureCategory =
+      cs.desiredCategory === "커트" ||
+      cs.desiredCategory === "펌" ||
+      cs.desiredCategory === "염색" ||
+      cs.desiredCategory === "매직·복구"
+        ? cs.desiredCategory
+        : "커트";
+    if (
+      typeof cs.hairSummary === "string" &&
+      typeof cs.preferredWindow === "string"
+    ) {
+      consultSummary = {
+        desiredCategory: cat,
+        hairSummary: cs.hairSummary,
+        historyFlags: parseStringArray(cs.historyFlags),
+        preferredWindow: cs.preferredWindow,
+      };
+    }
+  }
+
+  return {
+    id: value.id,
+    designerId: value.designerId,
+    sender: value.sender,
+    body: value.body,
+    createdLabel: value.createdLabel,
+    kind,
+    consultSummary,
+  };
+}
+
+function parseMessagesByDesigner(
+  value: unknown,
+): Record<string, DirectMessage[]> {
+  if (!isPlainRecord(value)) return {};
+  const result: Record<string, DirectMessage[]> = {};
+  for (const [designerId, list] of Object.entries(value)) {
+    if (!Array.isArray(list)) continue;
+    result[designerId] = list
+      .map(parseDirectMessage)
+      .filter((item): item is DirectMessage => item !== null);
+  }
+  return result;
+}
+
 function toggleIdInList(list: string[], id: string): string[] {
   return list.includes(id)
     ? list.filter((item) => item !== id)
@@ -313,16 +398,25 @@ function safeParseState(raw: string | null): PersistedState {
     if (!isPlainRecord(parsed)) return INITIAL_PERSISTED_STATE;
 
     return {
-      hairProfile: parseHairProfile(parsed.hairProfile),
+      hairProfile:
+        parsed.hairProfile === null
+          ? null
+          : (parseHairProfile(parsed.hairProfile) ??
+            INITIAL_PERSISTED_STATE.hairProfile),
       savedWorkIds: parseStringArray(parsed.savedWorkIds),
       savedPostIds: parseStringArray(parsed.savedPostIds),
-      followedDesignerIds: parseStringArray(parsed.followedDesignerIds),
+      followedDesignerIds: Array.isArray(parsed.followedDesignerIds)
+        ? parseStringArray(parsed.followedDesignerIds)
+        : INITIAL_PERSISTED_STATE.followedDesignerIds,
       empathyPostIds: parseStringArray(parsed.empathyPostIds),
       cheeredPostIds: parseStringArray(parsed.cheeredPostIds),
       pollVotes: parsePollVotes(parsed.pollVotes),
       userPosts: parseUserPosts(parsed.userPosts),
       userCommentsByPost: parseUserCommentsByPost(parsed.userCommentsByPost),
       inquiries: parseInquiries(parsed.inquiries),
+      customMessagesByDesigner: parseMessagesByDesigner(
+        parsed.customMessagesByDesigner,
+      ),
     };
   } catch {
     return INITIAL_PERSISTED_STATE;
@@ -437,13 +531,14 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
 
       const newPost: LoungePost = {
         id: `user-post-${Date.now()}`,
+        customerId: CURRENT_CUSTOMER_ID,
         mood,
         topic: input.topic,
         title: input.title.trim(),
         body: input.body.trim(),
         illustrationUrl:
           input.illustrationUrl ?? MOOD_DEFAULT_ILLUSTRATION[mood],
-        authorAlias: "목동 새 이웃",
+        authorAlias: `${DEFAULT_LOGGED_IN_CUSTOMER.name} · ${DEFAULT_LOGGED_IN_CUSTOMER.tag}`,
         hairProfile: input.hairProfile,
         createdLabel: "방금 전",
         empathyCount: 0,
@@ -471,7 +566,8 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
         id: `user-comment-${Date.now()}`,
         postId: input.postId,
         authorType: "customer",
-        authorName: "목동 새 이웃",
+        customerId: CURRENT_CUSTOMER_ID,
+        authorName: DEFAULT_LOGGED_IN_CUSTOMER.name,
         hairProfile: input.hairProfile ?? undefined,
         body: input.body.trim(),
         createdLabel: "방금 전",
@@ -489,6 +585,38 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
       }));
 
       return newComment;
+    },
+    [],
+  );
+
+  const sendDirectMessage = useCallback(
+    (input: { designerId: string; body: string }): DirectMessage => {
+      const now = new Date();
+      const createdLabel = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes(),
+      ).padStart(2, "0")}`;
+
+      const message: DirectMessage = {
+        id: `dm-${Date.now()}`,
+        designerId: input.designerId,
+        sender: "customer",
+        kind: "text",
+        body: input.body.trim(),
+        createdLabel,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        customMessagesByDesigner: {
+          ...prev.customMessagesByDesigner,
+          [input.designerId]: [
+            ...(prev.customMessagesByDesigner[input.designerId] ?? []),
+            message,
+          ],
+        },
+      }));
+
+      return message;
     },
     [],
   );
@@ -520,9 +648,33 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
         createdAtLabel,
       };
 
+      const consultMessage: DirectMessage = {
+        id: `dm-consult-${Date.now()}`,
+        designerId: input.designerId,
+        sender: "customer",
+        kind: "consult_card",
+        body: input.memo.trim() || `${input.desiredCategory} 사전 시술 문의 카드`,
+        createdLabel: `${String(now.getHours()).padStart(2, "0")}:${String(
+          now.getMinutes(),
+        ).padStart(2, "0")}`,
+        consultSummary: {
+          desiredCategory: input.desiredCategory,
+          hairSummary: formatHairSummary(input.hairProfile),
+          historyFlags: input.historyFlags,
+          preferredWindow: input.preferredWindow,
+        },
+      };
+
       setState((prev) => ({
         ...prev,
         inquiries: [inquiry, ...prev.inquiries],
+        customMessagesByDesigner: {
+          ...prev.customMessagesByDesigner,
+          [input.designerId]: [
+            ...(prev.customMessagesByDesigner[input.designerId] ?? []),
+            consultMessage,
+          ],
+        },
       }));
 
       return inquiry;
@@ -550,11 +702,27 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
     return [...mergedUser, ...mergedSeed];
   }, [state.userCommentsByPost, state.userPosts]);
 
+  const messagesByDesigner = useMemo(() => {
+    const merged: Record<string, DirectMessage[]> = {};
+    const allIds = new Set([
+      ...Object.keys(INITIAL_DIRECT_MESSAGES),
+      ...Object.keys(state.customMessagesByDesigner),
+    ]);
+    for (const designerId of allIds) {
+      merged[designerId] = [
+        ...(INITIAL_DIRECT_MESSAGES[designerId] ?? []),
+        ...(state.customMessagesByDesigner[designerId] ?? []),
+      ];
+    }
+    return merged;
+  }, [state.customMessagesByDesigner]);
+
   const value = useMemo<HairStoreContextValue>(
     () => ({
       ...state,
       hydrated,
       allPosts,
+      messagesByDesigner,
       isProfileSheetOpen,
       openProfileSheet,
       closeProfileSheet,
@@ -568,12 +736,14 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
       votePoll,
       addLoungePost,
       addLoungeComment,
+      sendDirectMessage,
       submitInquiry,
     }),
     [
       state,
       hydrated,
       allPosts,
+      messagesByDesigner,
       isProfileSheetOpen,
       openProfileSheet,
       closeProfileSheet,
@@ -587,6 +757,7 @@ export function HairStoreProvider({ children }: { children: ReactNode }) {
       votePoll,
       addLoungePost,
       addLoungeComment,
+      sendDirectMessage,
       submitInquiry,
     ],
   );

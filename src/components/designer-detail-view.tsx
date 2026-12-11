@@ -6,11 +6,12 @@ import {
   ArrowLeft,
   BadgeCheck,
   Bell,
-  Bookmark,
   Check,
   ClipboardCheck,
   ExternalLink,
   MapPin,
+  MessageSquare,
+  Star,
 } from "lucide-react";
 import { useHairStore } from "@/context/hair-store";
 import { formatHairShort } from "@/lib/hair-matching";
@@ -52,7 +53,7 @@ export function DesignerDetailView({
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1B19]"
         >
           <ArrowLeft className="h-4 w-4" />
-          머리 자를 때로
+          탐색으로
         </Link>
 
         <button
@@ -65,10 +66,10 @@ export function DesignerDetailView({
               : "border-[#ECE9E2] bg-white text-[#63605A]"
           }`}
         >
-          <Bookmark
+          <Star
             className={`h-3.5 w-3.5 ${isFollowed ? "fill-[#C85A32]" : ""}`}
           />
-          {isFollowed ? "관심 저장됨" : "관심 저장"}
+          {isFollowed ? "내 단골" : "단골 등록"}
         </button>
       </header>
 
@@ -140,20 +141,29 @@ export function DesignerDetailView({
             ))}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setConsultOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#ECE9E2] bg-[#FAF9F6] py-3 text-xs font-semibold text-[#1C1B19]"
-            >
-              <ClipboardCheck className="h-4 w-4 text-[#1D6F52]" />
-              사전 시술 문의 카드
-            </button>
+          <div className="mt-4 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={`/messages?designer=${designer.id}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1B19] py-3 text-xs font-semibold text-white"
+              >
+                <MessageSquare className="h-4 w-4" />
+                1:1 메시지
+              </Link>
+              <button
+                type="button"
+                onClick={() => setConsultOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#ECE9E2] bg-[#FAF9F6] py-3 text-xs font-semibold text-[#1C1B19]"
+              >
+                <ClipboardCheck className="h-4 w-4 text-[#1D6F52]" />
+                사전 문의 카드
+              </button>
+            </div>
             <a
               href={designer.naverBookingUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1B19] py-3 text-xs font-semibold text-white"
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#1D6F52]/25 bg-[#EBF6F1] py-2.5 text-xs font-semibold text-[#1D6F52]"
             >
               네이버 예약하기
               <ExternalLink className="h-3.5 w-3.5" />

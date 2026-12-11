@@ -160,3 +160,28 @@ export interface PreConsultInquiry {
   memo: string;
   createdAtLabel: string;
 }
+
+export interface DesignerVisitSummary {
+  designerId: string;
+  visitCount: number;
+  lastVisitLabel: string;
+  lastProcedureTitle: string;
+  hairNote: string;
+}
+
+export type DirectMessageSender = "customer" | "designer" | "system";
+
+export interface DirectMessage {
+  id: string;
+  designerId: string;
+  sender: DirectMessageSender;
+  body: string;
+  createdLabel: string;
+  kind?: "text" | "visit_note" | "consult_card";
+  consultSummary?: {
+    desiredCategory: ProcedureCategory;
+    hairSummary: string;
+    historyFlags: string[];
+    preferredWindow: string;
+  };
+}

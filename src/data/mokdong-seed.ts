@@ -2,9 +2,13 @@ import type {
   CustomerPersona,
   Designer,
   DesignerNotice,
+  DesignerVisitSummary,
+  DirectMessage,
   HairWork,
   LoungePost,
 } from "@/types/hair";
+
+export const CURRENT_CUSTOMER_ID = "cust-yuna";
 
 export const MOKDONG_CUSTOMERS: CustomerPersona[] = [
   {
@@ -229,7 +233,7 @@ export const MOKDONG_WORKS: HairWork[] = [
     homeCareTip:
       "타올 드라이 후 에센스를 귀 아래쪽만 소량 바르고, 고개 숙여 앞으로 털어 말리면 일자 라인이 그대로 살아납니다.",
     visualPreset: "sleek-bob",
-    imageUrl: "/illustrations/story-yuna-bob.jpg",
+    imageUrl: "/illustrations/work-sleek-bob.jpg",
     relatedStoryId: "post-2",
     customerId: "cust-yuna",
     createdDaysAgo: 1,
@@ -287,7 +291,7 @@ export const MOKDONG_WORKS: HairWork[] = [
     homeCareTip:
       "말릴 때 옆머리를 손바닥으로 지긋이 누르며 따뜻한 바람 5초, 찬바람 5초만 주면 왁스 없이도 정돈됩니다.",
     visualPreset: "leaf-cut",
-    imageUrl: "/illustrations/story-minho-leafcut.jpg",
+    imageUrl: "/illustrations/work-leaf-cut.jpg",
     relatedStoryId: "post-3",
     customerId: "cust-minho",
     createdDaysAgo: 1,
@@ -345,7 +349,7 @@ export const MOKDONG_WORKS: HairWork[] = [
     homeCareTip:
       "젖은 머리엔 리브인 크림 먼저, 90% 말린 뒤 오일 1방울만 발라야 떡지지 않고 윤기가 살아납니다.",
     visualPreset: "recovery-silk",
-    imageUrl: "/illustrations/story-soyul-recovery.jpg",
+    imageUrl: "/illustrations/work-recovery-silk.jpg",
     relatedStoryId: "post-4",
     customerId: "cust-soyul",
     createdDaysAgo: 2,
@@ -496,7 +500,7 @@ export const MOKDONG_LOUNGE_POSTS: LoungePost[] = [
     mood: "변신 성공기",
     topic: "변신·후기",
     title: "머리숱+곱슬 때문에 매번 버섯 되던 사람, 커트만으로 탈출한 썰",
-    body: "진짜 매번 미용실 갔다 온 직후엔 괜찮다가 2주만 지나면 왼쪽 그림처럼 머리통이 2배로 커져서 모자만 쓰고 다녔거든요. 숱가위로 막 치지 말고 모류대로 리프컷 하자는 말에 반신반의했는데, 드라이할 때 손바닥으로 5초씩만 눌러주니 왁스도 안 발라요.",
+    body: "예전엔 미용실 다녀오고 2주만 지나면 옆머리가 버섯처럼 부풀어서 모자만 쓰고 다녔거든요. 숱가위로 막 치지 말고 모류대로 리프컷 하자는 말에 반신반의했는데, 드라이할 때 손바닥으로 5초씩만 눌러주니 왁스도 안 발라요.",
     illustrationUrl: "/illustrations/story-minho-leafcut.jpg",
     authorAlias: "민호 · 목동역 곱슬생존자",
     hairProfile: {
@@ -522,7 +526,7 @@ export const MOKDONG_LOUNGE_POSTS: LoungePost[] = [
           density: "low",
           damage: "healthy",
         },
-        body: "왼쪽 그림 내 친구 보는 줄ㅋㅋㅋㅋ 숱 많고 곱슬이면 커트 선이 진짜 중요하구나",
+        body: "사진 보니까 옆라인 진짜 깔끔하게 눌렸네요ㅋㅋㅋㅋ 숱 많고 곱슬이면 커트 선이 진짜 중요하구나",
         createdLabel: "4시간 전",
       },
       {
@@ -609,6 +613,61 @@ export const MOKDONG_LOUNGE_POSTS: LoungePost[] = [
 export function getCustomerById(id: string): CustomerPersona | undefined {
   return MOKDONG_CUSTOMERS.find((customer) => customer.id === id);
 }
+
+export function getCurrentCustomer(): CustomerPersona {
+  return (
+    MOKDONG_CUSTOMERS.find((customer) => customer.id === CURRENT_CUSTOMER_ID) ??
+    MOKDONG_CUSTOMERS[0]
+  );
+}
+
+export const MOKDONG_VISIT_SUMMARIES: Record<string, DesignerVisitSummary> = {
+  "designer-seoyoon": {
+    designerId: "designer-seoyoon",
+    visitCount: 3,
+    lastVisitLabel: "3주 전 방문",
+    lastProcedureTitle: "비 오는 날도 차분한 반곱슬 슬릭 태슬보브",
+    hairNote:
+      "모근 1.5cm 볼륨매직 + 귀 옆 약산성 정돈 (고데기 없이 앞으로 털어 말리기)",
+  },
+};
+
+export const INITIAL_DIRECT_MESSAGES: Record<string, DirectMessage[]> = {
+  "designer-seoyoon": [
+    {
+      id: "dm-sy-note",
+      designerId: "designer-seoyoon",
+      sender: "system",
+      kind: "visit_note",
+      body: "3주 전 시술 · 반곱슬 슬릭 태슬보브 — 모근 1.5cm 볼륨매직 + 귀 옆 약산성 정돈. 아침에 고개 숙여 앞으로 털어 말리기.",
+      createdLabel: "지난 방문 기록",
+    },
+    {
+      id: "dm-sy-1",
+      designerId: "designer-seoyoon",
+      sender: "designer",
+      kind: "text",
+      body: "유나님, 지난번 태슬보브 3주차쯤 되셨는데 비 오는 날 귀 옆 뜨는 건 괜찮으세요? 손질하다 헷갈리는 부분 있으면 편하게 톡 남겨주세요.",
+      createdLabel: "어제 오후 7:10",
+    },
+    {
+      id: "dm-sy-2",
+      designerId: "designer-seoyoon",
+      sender: "customer",
+      kind: "text",
+      body: "네 원장님! 비 오는 날에도 고데기 안 꺼내고 출근 중이에요 ㅎㅎ 다음 주쯤 앞머리랑 잔머리 다듬으러 가려고요!",
+      createdLabel: "어제 오후 8:05",
+    },
+    {
+      id: "dm-sy-3",
+      designerId: "designer-seoyoon",
+      sender: "designer",
+      kind: "text",
+      body: "다행이에요! 목요일 오후 3시에 빈 타임 1자리 비어 있는데 시간 맞으시면 여기로 먼저 말씀 주세요 :)",
+      createdLabel: "오늘 오전 10:20",
+    },
+  ],
+};
 
 export function getDesignerById(id: string): Designer | undefined {
   return MOKDONG_DESIGNERS.find((designer) => designer.id === id);

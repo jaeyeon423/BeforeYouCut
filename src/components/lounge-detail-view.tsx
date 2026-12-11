@@ -356,8 +356,8 @@ export function LoungeDetailView({ postId }: { postId: string }) {
         >
           <p className="mb-2 text-[11px] font-medium text-[#63605A]">
             {hairProfile
-              ? "내 모질 배지가 댓글에 자동으로 함께 표시됩니다."
-              : "익명 이웃으로 댓글을 남길 수 있습니다."}
+              ? "유나님의 모질 배지가 댓글에 함께 표시됩니다."
+              : "유나님의 프로필로 댓글을 남깁니다."}
           </p>
           <div className="flex items-end gap-2">
             <label htmlFor="lounge-comment-input" className="sr-only">

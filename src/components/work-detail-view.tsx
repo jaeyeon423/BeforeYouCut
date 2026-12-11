@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Heart,
   MessageCircleHeart,
+  MessageSquare,
   Sparkles,
   Wind,
 } from "lucide-react";
@@ -89,7 +90,7 @@ export function WorkDetailView({
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1B19]"
         >
           <ArrowLeft className="h-4 w-4" />
-          머리 자를 때로
+          탐색으로
         </Link>
         <button
           type="button"
@@ -287,23 +288,30 @@ export function WorkDetailView({
             </span>
           </Link>
 
-          <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <div className="mt-3.5 grid grid-cols-3 gap-2">
+            <Link
+              href={`/messages?designer=${designer.id}`}
+              className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1C1B19] py-2.5 text-xs font-semibold text-white"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              1:1 메시지
+            </Link>
             <button
               type="button"
               onClick={() => setConsultOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#ECE9E2] bg-[#FAF9F6] py-2.5 text-xs font-semibold text-[#1C1B19]"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#ECE9E2] bg-[#FAF9F6] py-2.5 text-xs font-semibold text-[#1C1B19]"
             >
               <ClipboardCheck className="h-3.5 w-3.5 text-[#1D6F52]" />
-              사전 문의 카드
+              문의 카드
             </button>
             <a
               href={designer.naverBookingUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1B19] py-2.5 text-xs font-semibold text-white"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#1D6F52]/25 bg-[#EBF6F1] py-2.5 text-xs font-semibold text-[#1D6F52]"
             >
               네이버 예약
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3 w-3" />
             </a>
           </div>
         </section>

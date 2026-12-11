@@ -210,11 +210,11 @@ export function PreConsultSheet({
 
             <div className="flex gap-2">
               <Link
-                href="/my-hair?tab=inquiries"
+                href={`/messages?designer=${designer.id}`}
                 onClick={handleClose}
                 className="flex-1 rounded-xl border border-[#ECE9E2] bg-white py-3 text-center text-xs font-semibold text-[#1C1B19]"
               >
-                보낸 문의함 보기
+                1:1 대화방에서 보기
               </Link>
               <a
                 href={designer.naverBookingUrl}

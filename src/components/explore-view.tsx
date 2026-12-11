@@ -605,7 +605,7 @@ export function ExploreView() {
               <div className="rounded-xl border border-[#ECE9E2] bg-white p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#1C1B19]">
-                    내 모질 배지 (익명)
+                    함께 표시될 내 모질 (유나)
                   </span>
                   <button
                     type="button"
